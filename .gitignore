@@ -1,0 +1,7 @@
+node_modules
+.next
+out
+.env*.local
+data/store-runtime.json
+.DS_Store
+Thumbs.db
