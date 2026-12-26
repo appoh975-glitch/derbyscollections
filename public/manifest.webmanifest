@@ -8,10 +8,10 @@
   "theme_color": "#111612",
   "icons": [
     {
-      "src": "/images/brand/derbys-monogram.svg",
-      "sizes": "any",
-      "type": "image/svg+xml",
-      "purpose": "any"
+      "src": "/images/brand/derbys-icon.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
     }
   ]
 }

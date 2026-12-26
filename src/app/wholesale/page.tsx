@@ -2,7 +2,7 @@
 
 import React, { useMemo, useState } from "react";
 import Image from "next/image";
-import { CheckCircle2, Minus, Package, Plus, Send } from "lucide-react";
+import { CheckCircle2, Loader2, Minus, Package, Plus, Send } from "lucide-react";
 import { useStore } from "@/context/StoreContext";
 import { buildWhatsAppLink, formatGHS } from "@/lib/ghana";
 import { ALL_SIZES, SizeCode } from "@/types/store";
@@ -347,10 +347,16 @@ export default function WholesalePage() {
             <button
               type="submit"
               disabled={submitting}
-              className="px-6 py-3.5 bg-[#111612] hover:bg-[#1E2720] text-white text-[11px] tracking-[0.16em] uppercase font-semibold inline-flex items-center gap-2 cursor-pointer"
+              className="px-6 py-3.5 bg-[#111612] hover:bg-[#1E2720] text-white text-[11px] tracking-[0.16em] uppercase font-semibold inline-flex items-center gap-2 cursor-pointer disabled:opacity-60"
             >
-              <Send className="w-3.5 h-3.5 text-[#B8E639]" />
-              {submitting ? "Sending..." : "Send Wholesale Inquiry via WhatsApp"}
+              {submitting ? (
+                <Loader2 className="w-3.5 h-3.5 text-[#B8E639] animate-spin" />
+              ) : (
+                <Send className="w-3.5 h-3.5 text-[#B8E639]" />
+              )}
+              {submitting
+                ? "Sending Inquiry..."
+                : "Send Wholesale Inquiry via WhatsApp"}
             </button>
           </form>
         </div>

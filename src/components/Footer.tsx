@@ -20,24 +20,14 @@ export function Footer() {
       <div className="max-w-7xl mx-auto px-4 sm:px-6 py-16 grid grid-cols-1 md:grid-cols-4 gap-10">
         {/* Brand */}
         <div className="space-y-4">
-          <div className="flex items-center gap-3">
-            <div className="relative w-11 h-11 overflow-hidden border border-[#B8E639]/50">
-              <Image
-                src="/images/brand/derbys-monogram.svg"
-                alt="Derby's Collection Monogram"
-                fill
-                sizes="44px"
-                className="object-cover"
-              />
-            </div>
-            <div>
-              <p className="font-display text-xl tracking-[0.22em] font-semibold">
-                DERBY&apos;S
-              </p>
-              <p className="text-[9px] tracking-[0.38em] text-[#B8E639] uppercase font-semibold">
-                COLLECTION
-              </p>
-            </div>
+          <div className="relative w-36 h-16">
+            <Image
+              src="/images/brand/derbys-logo-white.png"
+              alt="Derby's Collection"
+              fill
+              sizes="144px"
+              className="object-contain object-left"
+            />
           </div>
           <p className="text-xs text-white/65 leading-relaxed">
             Curated statement men&apos;s two-piece co-ords in sizes L to 3XL.

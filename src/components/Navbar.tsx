@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
+import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Heart, Menu, Search, ShoppingBag, X } from "lucide-react";
@@ -75,17 +76,20 @@ export function Navbar() {
             </nav>
           </div>
 
-          {/* Center Brand Wordmark */}
+          {/* Center Official Brand Logo */}
           <Link
             href="/"
-            className="flex flex-col items-center justify-center shrink-0"
+            className="relative h-12 sm:h-13 w-28 sm:w-32 shrink-0 flex items-center justify-center"
+            aria-label="Derby's Collection Home"
           >
-            <span className="font-display text-2xl sm:text-[26px] font-semibold tracking-[0.26em] text-[#111612] leading-none">
-              DERBY&apos;S
-            </span>
-            <span className="text-[8px] tracking-[0.44em] text-[#4A730B] uppercase mt-1 font-semibold">
-              COLLECTION
-            </span>
+            <Image
+              src="/images/brand/derbys-logo.png"
+              alt="Derby's Collection"
+              fill
+              priority
+              sizes="128px"
+              className="object-contain"
+            />
           </Link>
 
           {/* Right Minimal Utilities */}
@@ -167,13 +171,14 @@ export function Navbar() {
             >
               <div>
                 <div className="flex items-center justify-between pb-5 border-b border-[#E5ECE0]">
-                  <div>
-                    <p className="font-display text-xl tracking-[0.22em] font-semibold text-[#111612]">
-                      DERBY&apos;S
-                    </p>
-                    <p className="text-[9px] tracking-[0.38em] text-[#4A730B] uppercase font-semibold">
-                      COLLECTION
-                    </p>
+                  <div className="relative w-28 h-12">
+                    <Image
+                      src="/images/brand/derbys-logo.png"
+                      alt="Derby's Collection"
+                      fill
+                      sizes="112px"
+                      className="object-contain object-left"
+                    />
                   </div>
                   <button
                     type="button"

@@ -40,8 +40,8 @@ export const metadata: Metadata = {
   ],
   manifest: "/manifest.webmanifest",
   icons: {
-    icon: "/images/brand/derbys-monogram.svg",
-    apple: "/images/brand/derbys-monogram.svg",
+    icon: "/images/brand/derbys-icon.png",
+    apple: "/images/brand/derbys-icon.png",
   },
   openGraph: {
     type: "website",
@@ -82,7 +82,7 @@ export default async function RootLayout({
     description: db.settings.tagline,
     url: SITE_URL,
     image: `${SITE_URL}/images/brand/wholesale-atelier.jpg`,
-    logo: `${SITE_URL}/images/brand/derbys-monogram.svg`,
+    logo: `${SITE_URL}/images/brand/derbys-icon.png`,
     priceRange: "GH₵ 240 - GH₵ 270",
     address: {
       "@type": "PostalAddress",

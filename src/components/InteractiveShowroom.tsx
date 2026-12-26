@@ -158,7 +158,7 @@ export function InteractiveShowroom() {
       id="showroom"
       className="relative w-full h-[85vh] min-h-[640px] max-h-[890px] overflow-hidden select-none bg-[#111612]"
     >
-      {/* First-Visit Doors Reveal */}
+      {/* First-Visit Branded Boutique Doors Reveal */}
       <AnimatePresence>
         {showEntrance && (
           <motion.div
@@ -173,27 +173,36 @@ export function InteractiveShowroom() {
               transition={{
                 duration: 0.85,
                 ease: [0.22, 1, 0.36, 1],
-                delay: 0.08,
+                delay: 0.12,
               }}
-              className="w-1/2 h-full bg-white border-r border-[#E5ECE0] flex items-center justify-end pr-4"
-            >
-              <span className="font-display text-3xl sm:text-4xl tracking-[0.26em] text-[#111612]">
-                DER
-              </span>
-            </motion.div>
+              className="w-1/2 h-full bg-[#111612] border-r border-[#B8E639]/40"
+            />
             <motion.div
               initial={{ x: 0 }}
               animate={{ x: "100%" }}
               transition={{
                 duration: 0.85,
                 ease: [0.22, 1, 0.36, 1],
-                delay: 0.08,
+                delay: 0.12,
               }}
-              className="w-1/2 h-full bg-white border-l border-[#E5ECE0] flex items-center justify-start pl-4"
+              className="w-1/2 h-full bg-[#111612] border-l border-[#B8E639]/40"
+            />
+            <motion.div
+              initial={{ opacity: 1, scale: 1 }}
+              animate={{ opacity: 0, scale: 0.94 }}
+              transition={{ duration: 0.45, delay: 0.1 }}
+              className="absolute inset-0 flex items-center justify-center"
             >
-              <span className="font-display text-3xl sm:text-4xl tracking-[0.26em] text-[#4A730B]">
-                BY&apos;S
-              </span>
+              <div className="relative w-44 h-28">
+                <Image
+                  src="/images/brand/derbys-logo-white.png"
+                  alt="Derby's Collection"
+                  fill
+                  priority
+                  sizes="176px"
+                  className="object-contain"
+                />
+              </div>
             </motion.div>
           </motion.div>
         )}

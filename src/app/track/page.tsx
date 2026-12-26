@@ -6,10 +6,12 @@ import {
   CheckCircle2,
   Clock,
   CreditCard,
+  Loader2,
   Package,
   Search,
   Truck,
 } from "lucide-react";
+import { BrandLoader } from "@/components/BrandLoader";
 import { formatGHS } from "@/lib/ghana";
 import { Order, OrderStatus } from "@/types/store";
 
@@ -103,8 +105,9 @@ function TrackContent() {
         <button
           type="submit"
           disabled={loading}
-          className="px-6 py-3.5 bg-[#111612] text-white text-[11px] tracking-[0.16em] uppercase font-semibold cursor-pointer"
+          className="px-6 py-3.5 bg-[#111612] text-white text-[11px] tracking-[0.16em] uppercase font-semibold cursor-pointer inline-flex items-center gap-2 disabled:opacity-60"
         >
+          {loading && <Loader2 className="w-3.5 h-3.5 animate-spin text-[#B8E639]" />}
           {loading ? "Checking..." : "Track"}
         </button>
       </form>
@@ -218,11 +221,7 @@ function TrackContent() {
 export default function TrackPage() {
   return (
     <Suspense
-      fallback={
-        <div className="max-w-3xl mx-auto px-4 py-16 text-center text-sm text-[#5B5D63]">
-          Loading tracker...
-        </div>
-      }
+      fallback={<BrandLoader label="Loading Order Tracker" fullScreen={false} />}
     >
       <TrackContent />
     </Suspense>

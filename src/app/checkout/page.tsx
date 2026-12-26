@@ -6,6 +6,7 @@ import Link from "next/link";
 import {
   CheckCircle2,
   CreditCard,
+  Loader2,
   MapPin,
   ShieldCheck,
   Smartphone,
@@ -665,14 +666,17 @@ export default function CheckoutPage() {
           <button
             type="submit"
             disabled={loading}
-            className={`w-full py-4 text-[11px] tracking-[0.18em] uppercase font-bold transition-colors cursor-pointer disabled:opacity-50 ${
+            className={`w-full py-4 text-[11px] tracking-[0.18em] uppercase font-bold transition-colors cursor-pointer disabled:opacity-60 inline-flex items-center justify-center gap-2 ${
               paymentMethod === "whatsapp_order"
                 ? "bg-[#25D366] text-white hover:brightness-95"
                 : "bg-[#111612] text-[#B8E639] hover:bg-[#1E2720]"
             }`}
           >
+            {loading && <Loader2 className="w-4 h-4 animate-spin" />}
             {loading
-              ? "Processing..."
+              ? paymentMethod === "whatsapp_order"
+                ? "Creating Order..."
+                : "Connecting to Paystack..."
               : paymentMethod === "whatsapp_order"
               ? `Confirm Order on WhatsApp · ${formatGHS(grandTotal)}`
               : `Pay ${formatGHS(grandTotal)} with Paystack`}
