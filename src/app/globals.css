@@ -1,6 +1,8 @@
 @import "tailwindcss";
 
 :root {
+  --font-display: "Cormorant Garamond", Georgia, serif;
+  --font-sans: "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
   --bg-canvas: #FFFFFF;
   --bg-subtle: #F7FAF2;
   --ink-primary: #111612;
