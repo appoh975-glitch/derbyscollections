@@ -101,22 +101,22 @@ export function ProductCard({
       </div>
 
       {/* Info Body */}
-      <div className="p-4 flex-1 flex flex-col justify-between gap-3">
-        <div>
-          <div className="flex items-center justify-between gap-2">
-            <p className="text-[10px] tracking-[0.18em] uppercase text-[#5A655C] font-medium">
+      <div className="p-2.5 sm:p-3.5 flex-1 flex flex-col justify-between gap-2 sm:gap-2.5 min-w-0">
+        <div className="min-w-0">
+          <div className="flex items-center justify-between gap-1.5">
+            <p className="text-[9px] sm:text-[10px] tracking-[0.14em] sm:tracking-[0.18em] uppercase text-[#5A655C] font-medium truncate">
               {product.collectionLabel}
             </p>
             {siblingProducts && siblingProducts.length > 1 && (
-              <div className="flex items-center gap-1.5">
-                {siblingProducts.map((sib) => (
+              <div className="flex items-center gap-1 shrink-0">
+                {siblingProducts.slice(0, 5).map((sib) => (
                   <Link
                     key={sib.id}
                     href={`/product/${sib.slug}`}
                     title={sib.colorName}
-                    className={`w-3 h-3 rounded-full border ${
+                    className={`w-2.5 h-2.5 sm:w-3 sm:h-3 rounded-full border ${
                       sib.id === product.id
-                        ? "ring-1 ring-[#4A730B] ring-offset-2 border-black/30"
+                        ? "ring-1 ring-[#4A730B] ring-offset-1 border-black/30"
                         : "border-black/20 opacity-70 hover:opacity-100"
                     }`}
                     style={{ backgroundColor: sib.colorHex }}
@@ -128,30 +128,30 @@ export function ProductCard({
 
           <Link
             href={`/product/${product.slug}`}
-            className="block mt-1 font-medium text-sm text-[#111612] hover:text-[#4A730B] transition-colors line-clamp-1"
+            className="block mt-1 font-medium text-xs sm:text-sm text-[#111612] hover:text-[#4A730B] transition-colors line-clamp-1"
           >
             {product.shortName}
           </Link>
 
-          <div className="mt-1.5 flex items-baseline flex-wrap gap-x-2.5 gap-y-0.5">
-            <span className="text-sm font-semibold text-[#111612]">
+          <div className="mt-1 flex items-baseline flex-wrap gap-x-2 gap-y-0.5">
+            <span className="text-xs sm:text-sm font-semibold text-[#111612]">
               {formatGHS(
                 pricingMode === "wholesale"
                   ? product.wholesalePrice
                   : product.retailPrice
               )}
             </span>
-            <span className="text-[11px] text-[#4A730B] font-medium">
+            <span className="text-[10px] sm:text-[11px] text-[#4A730B] font-medium truncate">
               {pricingMode === "wholesale"
-                ? `Retail ${formatGHS(product.retailPrice)}`
-                : `Wholesale ${formatGHS(product.wholesalePrice)}`}
+                ? `Ret ${formatGHS(product.retailPrice)}`
+                : `Whls ${formatGHS(product.wholesalePrice)}`}
             </span>
           </div>
         </div>
 
-        {/* Clean Size + Add */}
-        <div className="pt-2.5 border-t border-[#EFF4EA] flex items-center justify-between gap-2">
-          <div className="flex items-center gap-1">
+        {/* Clean Overflow-Safe Size + Add */}
+        <div className="pt-2 border-t border-[#EFF4EA] flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1.5 sm:gap-2">
+          <div className="grid grid-cols-4 sm:flex items-center gap-1 w-full sm:w-auto">
             {ALL_SIZES.map((sz) => {
               const avail = (product.stock[sz] ?? 0) > 0;
               return (
@@ -160,7 +160,7 @@ export function ProductCard({
                   type="button"
                   disabled={!avail}
                   onClick={() => setSelectedSize(sz)}
-                  className={`px-2 py-1 text-[10px] font-semibold border transition-colors cursor-pointer ${
+                  className={`py-1 sm:px-1.5 text-[9px] sm:text-[10px] font-semibold border text-center transition-colors cursor-pointer ${
                     !avail
                       ? "bg-[#F7FAF2] text-[#5A655C]/40 border-[#E5ECE0] line-through cursor-not-allowed"
                       : selectedSize === sz
@@ -184,7 +184,7 @@ export function ProductCard({
                 pricingMode === "wholesale" ? settings.wholesaleMinSets : 1
               )
             }
-            className="inline-flex items-center gap-1 px-3 py-1.5 bg-[#111612] hover:bg-[#B8E639] text-white hover:text-[#111612] text-[10px] tracking-[0.14em] uppercase font-semibold transition-colors disabled:opacity-40 cursor-pointer shrink-0"
+            className="w-full sm:w-auto inline-flex items-center justify-center gap-1 px-2.5 py-1.5 bg-[#111612] hover:bg-[#B8E639] text-white hover:text-[#111612] text-[10px] tracking-[0.14em] uppercase font-semibold transition-colors disabled:opacity-40 cursor-pointer shrink-0"
           >
             <Plus className="w-3 h-3" />
             Add

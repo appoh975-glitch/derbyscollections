@@ -156,7 +156,7 @@ export function InteractiveShowroom() {
   return (
     <section
       id="showroom"
-      className="relative w-full h-[85vh] min-h-[640px] max-h-[890px] overflow-hidden select-none bg-[#111612]"
+      className="relative w-full max-w-full h-[82svh] min-h-[560px] max-h-[820px] overflow-hidden select-none bg-[#111612]"
     >
       {/* First-Visit Branded Boutique Doors Reveal */}
       <AnimatePresence>
@@ -265,8 +265,8 @@ export function InteractiveShowroom() {
       </div>
 
       {/* Top Floating Category Bar & Clean Mode Switch */}
-      <div className="relative z-30 pt-4 sm:pt-5 px-3 sm:px-6 flex items-center justify-center">
-        <div className="inline-flex items-center gap-1 p-1 rounded-full bg-white/85 backdrop-blur-md border border-white shadow-sm max-w-full overflow-x-auto no-scrollbar">
+      <div className="relative z-30 pt-3 sm:pt-4 px-2.5 sm:px-6 flex items-center justify-center">
+        <div className="inline-flex items-center gap-1 p-1 rounded-full bg-white/85 backdrop-blur-md border border-white shadow-sm max-w-[calc(100vw-1.25rem)] overflow-x-auto no-scrollbar">
           {COLLECTION_META.map((col) => {
             const active = activeCollection === col.slug;
             return (
@@ -274,7 +274,7 @@ export function InteractiveShowroom() {
                 key={col.slug}
                 type="button"
                 onClick={() => handleCategoryChange(col.slug)}
-                className={`px-3.5 sm:px-4 py-1.5 rounded-full text-[11px] font-medium tracking-[0.08em] uppercase whitespace-nowrap transition-all cursor-pointer ${
+                className={`px-3 sm:px-4 py-1 sm:py-1.5 rounded-full text-[10px] sm:text-[11px] font-medium tracking-[0.08em] uppercase whitespace-nowrap transition-all cursor-pointer ${
                   active
                     ? "bg-[#111612] text-white"
                     : "text-[#111612]/75 hover:text-[#111612]"
@@ -306,7 +306,7 @@ export function InteractiveShowroom() {
       </div>
 
       {/* Left Showroom Utility Controls */}
-      <div className="absolute left-3 sm:left-5 top-1/2 -translate-y-1/2 z-30 flex flex-col gap-1.5 p-1.5 rounded-full bg-white/85 backdrop-blur-md border border-white shadow-sm">
+      <div className="absolute left-2 sm:left-5 top-[44%] sm:top-1/2 -translate-y-1/2 z-30 flex flex-col gap-1 sm:gap-1.5 p-1 sm:p-1.5 rounded-full bg-white/85 backdrop-blur-md border border-white shadow-sm">
         <button
           type="button"
           onClick={() =>
@@ -482,7 +482,7 @@ export function InteractiveShowroom() {
         <button
           type="button"
           onClick={() => stepCarousel(-1)}
-          className="md:hidden absolute left-14 top-1/2 -translate-y-1/2 z-30 w-9 h-9 rounded-full bg-white/90 shadow-md flex items-center justify-center text-[#111612] cursor-pointer"
+          className="md:hidden absolute left-12 top-[44%] -translate-y-1/2 z-30 w-8 h-8 rounded-full bg-white/90 shadow-md flex items-center justify-center text-[#111612] cursor-pointer"
           aria-label="Previous outfit"
         >
           <ChevronLeft className="w-4 h-4" />
@@ -490,7 +490,7 @@ export function InteractiveShowroom() {
         <button
           type="button"
           onClick={() => stepCarousel(1)}
-          className="md:hidden absolute right-3 top-1/2 -translate-y-1/2 z-30 w-9 h-9 rounded-full bg-white/90 shadow-md flex items-center justify-center text-[#111612] cursor-pointer"
+          className="md:hidden absolute right-2 top-[44%] -translate-y-1/2 z-30 w-8 h-8 rounded-full bg-white/90 shadow-md flex items-center justify-center text-[#111612] cursor-pointer"
           aria-label="Next outfit"
         >
           <ChevronRight className="w-4 h-4" />
@@ -552,8 +552,8 @@ export function InteractiveShowroom() {
       </div>
 
       {/* Mobile Horizontal Outfit Rail (Gives Phone Shoppers the Full Rack Feel) */}
-      <div className="md:hidden absolute bottom-[122px] inset-x-3 z-30 flex justify-center">
-        <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar px-2 py-1.5 bg-white/85 backdrop-blur-md border border-white shadow-md max-w-full">
+      <div className="md:hidden absolute bottom-[106px] inset-x-2.5 z-30 flex justify-center">
+        <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar px-2 py-1 bg-white/85 backdrop-blur-md border border-white shadow-md max-w-full">
           {showroomItems.map((item, idx) => {
             const isActive = idx === safeIndex;
             return (
@@ -564,7 +564,7 @@ export function InteractiveShowroom() {
                   setDirection(idx >= safeIndex ? 1 : -1);
                   setActiveIndex(idx);
                 }}
-                className={`relative w-9 h-11 shrink-0 overflow-hidden border transition-all cursor-pointer ${
+                className={`relative w-8 h-10 shrink-0 overflow-hidden border transition-all cursor-pointer ${
                   isActive
                     ? "border-[#111612] ring-2 ring-[#B8E639] scale-105"
                     : "border-[#E5ECE0] opacity-70"
@@ -575,7 +575,7 @@ export function InteractiveShowroom() {
                   src={item.rackImage}
                   alt={item.shortName}
                   fill
-                  sizes="36px"
+                  sizes="32px"
                   className="object-cover"
                 />
               </button>
@@ -585,12 +585,12 @@ export function InteractiveShowroom() {
       </div>
 
       {/* Bottom Floating Quick-Buy Dock */}
-      <div className="absolute bottom-3.5 sm:bottom-5 inset-x-3 sm:inset-x-6 z-30 flex justify-center pointer-events-none">
-        <div className="pointer-events-auto w-full max-w-[740px] rounded-md bg-[#111612]/85 backdrop-blur-xl border border-white/15 shadow-[0_20px_50px_rgba(0,0,0,0.35)] px-3.5 py-2.5 sm:px-4 sm:py-2.5 flex flex-col sm:flex-row items-center justify-between gap-2.5 sm:gap-3">
-          <div className="flex items-center gap-3 w-full sm:w-auto min-w-0">
+      <div className="absolute bottom-2.5 sm:bottom-4 inset-x-2.5 sm:inset-x-6 z-30 flex justify-center pointer-events-none">
+        <div className="pointer-events-auto w-full max-w-[740px] rounded-md bg-[#111612]/90 backdrop-blur-xl border border-white/15 shadow-[0_20px_50px_rgba(0,0,0,0.35)] px-2.5 py-2 sm:px-4 sm:py-2.5 flex flex-col sm:flex-row items-center justify-between gap-2 sm:gap-3">
+          <div className="flex items-center gap-2.5 w-full sm:w-auto min-w-0">
             <Link
               href={`/product/${currentProduct.slug}`}
-              className="relative w-11 h-12 rounded-xs overflow-hidden bg-white shrink-0 border border-white/25"
+              className="relative w-9 h-10 sm:w-11 sm:h-12 rounded-xs overflow-hidden bg-white shrink-0 border border-white/25"
             >
               <Image
                 src={currentProduct.rackImage}
@@ -614,9 +614,9 @@ export function InteractiveShowroom() {
                 <span className="text-white/30">|</span>
                 <Link
                   href={`/product/${currentProduct.slug}`}
-                  className="text-[10px] uppercase tracking-[0.14em] text-white/75 hover:text-white underline underline-offset-2"
+                  className="text-[10px] uppercase tracking-[0.12em] text-white/75 hover:text-white underline underline-offset-2"
                 >
-                  View Details
+                  Details
                 </Link>
               </div>
             </div>
@@ -626,7 +626,7 @@ export function InteractiveShowroom() {
               onClick={() => toggleWishlist(currentProduct.id)}
               title={isSaved ? "Saved" : "Save to Closet"}
               aria-label="Toggle wishlist"
-              className={`w-8 h-8 rounded-full flex items-center justify-center transition-colors cursor-pointer shrink-0 ${
+              className={`w-7 h-7 sm:w-8 sm:h-8 rounded-full flex items-center justify-center transition-colors cursor-pointer shrink-0 ${
                 isSaved
                   ? "bg-[#B8E639] text-[#111612]"
                   : "bg-white/10 text-white/80 hover:bg-white/20"
@@ -636,8 +636,8 @@ export function InteractiveShowroom() {
             </button>
           </div>
 
-          <div className="flex items-center justify-between sm:justify-end gap-2.5 w-full sm:w-auto">
-            <div className="flex items-center gap-1.5">
+          <div className="flex items-center justify-between sm:justify-end gap-2 w-full sm:w-auto">
+            <div className="flex items-center gap-1 sm:gap-1.5">
               {ALL_SIZES.map((sz) => {
                 const isSelected = selectedSize === sz;
                 const available = (currentProduct.stock[sz] ?? 0) > 0;
@@ -647,7 +647,7 @@ export function InteractiveShowroom() {
                     type="button"
                     disabled={!available}
                     onClick={() => setSelectedSize(sz)}
-                    className={`w-8 h-8 rounded-full text-[11px] font-semibold transition-all cursor-pointer ${
+                    className={`w-7 h-7 sm:w-8 sm:h-8 rounded-full text-[10px] sm:text-[11px] font-semibold transition-all cursor-pointer ${
                       !available
                         ? "bg-white/10 text-white/30 line-through cursor-not-allowed"
                         : isSelected
@@ -672,12 +672,12 @@ export function InteractiveShowroom() {
                     pricingMode === "wholesale" ? settings.wholesaleMinSets : 1
                   )
                 }
-                className="px-4 py-2.5 rounded-sm bg-[#B8E639] hover:bg-[#A8DC2C] text-[#111612] text-[11px] tracking-[0.14em] uppercase font-bold inline-flex items-center gap-1.5 transition-colors disabled:opacity-40 cursor-pointer"
+                className="px-3 sm:px-4 py-2 sm:py-2.5 rounded-sm bg-[#B8E639] hover:bg-[#A8DC2C] text-[#111612] text-[10px] sm:text-[11px] tracking-[0.12em] uppercase font-bold inline-flex items-center gap-1 transition-colors disabled:opacity-40 cursor-pointer whitespace-nowrap"
               >
                 <Plus className="w-3.5 h-3.5 stroke-[2.25]" />
                 {pricingMode === "wholesale"
                   ? `Add ${settings.wholesaleMinSets}`
-                  : "Add to Bag"}
+                  : "Add"}
               </button>
 
               <a
@@ -686,13 +686,13 @@ export function InteractiveShowroom() {
                 rel="noopener noreferrer"
                 title="Order on WhatsApp"
                 aria-label="Order on WhatsApp"
-                className="w-9 h-9 rounded-sm bg-[#25D366] hover:brightness-95 flex items-center justify-center shrink-0"
+                className="w-8 h-8 sm:w-9 sm:h-9 rounded-sm bg-[#25D366] hover:brightness-95 flex items-center justify-center shrink-0"
               >
                 <Image
                   src="/images/payments/whatsapp.svg"
                   alt="WhatsApp"
-                  width={18}
-                  height={18}
+                  width={16}
+                  height={16}
                 />
               </a>
             </div>

@@ -161,8 +161,8 @@ export default function AdminDashboardPage() {
   const [creatingOrder, setCreatingOrder] = useState(false);
   const [moName, setMoName] = useState("");
   const [moPhone, setMoPhone] = useState("");
-  const [moRegion, setMoRegion] = useState("Greater Accra");
-  const [moCity, setMoCity] = useState("Accra");
+  const [moRegion, setMoRegion] = useState("Ashanti (Kumasi)");
+  const [moCity, setMoCity] = useState("Kumasi");
   const [moLandmark, setMoLandmark] = useState("");
   const [moDeliveryType, setMoDeliveryType] = useState<"delivery" | "pickup">(
     "delivery"
@@ -894,7 +894,7 @@ export default function AdminDashboardPage() {
   const activeNav = navItems.find((n) => n.id === tab) || navItems[0];
 
   return (
-    <div className="min-h-screen bg-[#F7FAF2] text-[#111612] flex">
+    <div className="min-h-screen bg-[#F7FAF2] text-[#111612] flex w-full max-w-full overflow-x-clip">
       {/* DESKTOP EXECUTIVE SIDEBAR (lg+) */}
       <aside className="hidden lg:flex lg:flex-col lg:w-64 lg:fixed lg:inset-y-0 bg-[#111612] text-white border-r border-white/10 z-30">
         <div className="px-6 py-6 border-b border-white/10">
@@ -1067,32 +1067,32 @@ export default function AdminDashboardPage() {
           </div>
         )}
 
-        <main className="p-4 sm:p-6 lg:p-8 max-w-7xl w-full mx-auto space-y-6">
+        <main className="p-3 sm:p-6 lg:p-8 max-w-7xl w-full mx-auto space-y-5 min-w-0">
           {/* ================= TAB 1: OVERVIEW ================= */}
           {tab === "overview" && (
-            <div className="space-y-6">
+            <div className="space-y-5">
               {/* KPI Row */}
-              <div className="grid grid-cols-2 xl:grid-cols-4 gap-4">
-                <div className="bg-white border border-[#E5ECE0] p-5">
-                  <p className="text-[10px] uppercase tracking-[0.18em] text-[#5A655C] font-semibold">
+              <div className="grid grid-cols-2 xl:grid-cols-4 gap-2.5 sm:gap-4">
+                <div className="bg-white border border-[#E5ECE0] p-3.5 sm:p-5">
+                  <p className="text-[9px] sm:text-[10px] uppercase tracking-[0.16em] text-[#5A655C] font-semibold">
                     Total Revenue
                   </p>
-                  <p className="text-2xl sm:text-3xl font-bold text-[#111612] mt-1.5">
+                  <p className="text-xl sm:text-3xl font-bold text-[#111612] mt-1">
                     {formatGHS(analytics.revenue)}
                   </p>
-                  <p className="text-[11px] text-[#4A730B] font-medium mt-1">
+                  <p className="text-[10px] sm:text-[11px] text-[#4A730B] font-medium mt-1">
                     {formatGHS(analytics.paidRevenue)} confirmed paid
                   </p>
                 </div>
 
-                <div className="bg-white border border-[#E5ECE0] p-5">
-                  <p className="text-[10px] uppercase tracking-[0.18em] text-[#5A655C] font-semibold">
+                <div className="bg-white border border-[#E5ECE0] p-3.5 sm:p-5">
+                  <p className="text-[9px] sm:text-[10px] uppercase tracking-[0.16em] text-[#5A655C] font-semibold">
                     Orders &amp; Volume
                   </p>
-                  <p className="text-2xl sm:text-3xl font-bold text-[#111612] mt-1.5">
+                  <p className="text-xl sm:text-3xl font-bold text-[#111612] mt-1">
                     {orders.length}
                   </p>
-                  <p className="text-[11px] text-[#5A655C] mt-1">
+                  <p className="text-[10px] sm:text-[11px] text-[#5A655C] mt-1">
                     {analytics.totalSetsSold} sets sold ·{" "}
                     <strong className="text-[#4A730B]">
                       {analytics.pendingOrders} pending
@@ -1100,26 +1100,26 @@ export default function AdminDashboardPage() {
                   </p>
                 </div>
 
-                <div className="bg-white border border-[#E5ECE0] p-5">
-                  <p className="text-[10px] uppercase tracking-[0.18em] text-[#5A655C] font-semibold">
+                <div className="bg-white border border-[#E5ECE0] p-3.5 sm:p-5">
+                  <p className="text-[9px] sm:text-[10px] uppercase tracking-[0.16em] text-[#5A655C] font-semibold">
                     Wholesale ({settings?.wholesaleMinSets || 3}+)
                   </p>
-                  <p className="text-2xl sm:text-3xl font-bold text-[#111612] mt-1.5">
+                  <p className="text-xl sm:text-3xl font-bold text-[#111612] mt-1">
                     {analytics.wholesaleOrders}
                   </p>
-                  <p className="text-[11px] text-[#5A655C] mt-1">
+                  <p className="text-[10px] sm:text-[11px] text-[#5A655C] mt-1">
                     {inquiries.length} inquiries ({analytics.newWholesale} new)
                   </p>
                 </div>
 
-                <div className="bg-white border border-[#E5ECE0] p-5">
-                  <p className="text-[10px] uppercase tracking-[0.18em] text-[#5A655C] font-semibold">
+                <div className="bg-white border border-[#E5ECE0] p-3.5 sm:p-5">
+                  <p className="text-[9px] sm:text-[10px] uppercase tracking-[0.16em] text-[#5A655C] font-semibold">
                     Inventory (L – 3XL)
                   </p>
-                  <p className="text-2xl sm:text-3xl font-bold text-[#111612] mt-1.5">
+                  <p className="text-xl sm:text-3xl font-bold text-[#111612] mt-1">
                     {analytics.totalUnitsInStock}
                   </p>
-                  <p className="text-[11px] text-[#5A655C] mt-1">
+                  <p className="text-[10px] sm:text-[11px] text-[#5A655C] mt-1">
                     {products.length} outfits ·{" "}
                     <strong
                       className={
@@ -2217,9 +2217,9 @@ export default function AdminDashboardPage() {
 
                   <div className="space-y-3 pt-5 border-t border-[#E5ECE0]">
                     <h2 className="text-[11px] font-bold uppercase tracking-[0.18em] text-[#4A730B]">
-                      Pricing, Wholesale (3+) &amp; Ghana Delivery
+                      Pricing, Wholesale (3+) &amp; Security
                     </h2>
-                    <div className="grid grid-cols-2 sm:grid-cols-3 gap-4 text-sm">
+                    <div className="grid grid-cols-2 gap-4 text-sm">
                       <div>
                         <label className="block text-xs font-semibold mb-1">
                           Default Retail (GH₵)
@@ -2271,70 +2271,6 @@ export default function AdminDashboardPage() {
                       </div>
                       <div>
                         <label className="block text-xs font-semibold mb-1">
-                          Accra Delivery (GH₵)
-                        </label>
-                        <input
-                          type="number"
-                          value={settings.accraDeliveryFee}
-                          onChange={(e) =>
-                            setSettings({
-                              ...settings,
-                              accraDeliveryFee: Number(e.target.value),
-                            })
-                          }
-                          className="w-full px-3 py-2 border border-[#E5ECE0] bg-[#F7FAF2]"
-                        />
-                      </div>
-                      <div>
-                        <label className="block text-xs font-semibold mb-1">
-                          Major Cities (GH₵)
-                        </label>
-                        <input
-                          type="number"
-                          value={settings.majorCityDeliveryFee}
-                          onChange={(e) =>
-                            setSettings({
-                              ...settings,
-                              majorCityDeliveryFee: Number(e.target.value),
-                            })
-                          }
-                          className="w-full px-3 py-2 border border-[#E5ECE0] bg-[#F7FAF2]"
-                        />
-                      </div>
-                      <div>
-                        <label className="block text-xs font-semibold mb-1">
-                          Other Regions (GH₵)
-                        </label>
-                        <input
-                          type="number"
-                          value={settings.regionalDeliveryFee}
-                          onChange={(e) =>
-                            setSettings({
-                              ...settings,
-                              regionalDeliveryFee: Number(e.target.value),
-                            })
-                          }
-                          className="w-full px-3 py-2 border border-[#E5ECE0] bg-[#F7FAF2]"
-                        />
-                      </div>
-                      <div>
-                        <label className="block text-xs font-semibold mb-1">
-                          Free Delivery Over (GH₵)
-                        </label>
-                        <input
-                          type="number"
-                          value={settings.freeDeliveryThreshold}
-                          onChange={(e) =>
-                            setSettings({
-                              ...settings,
-                              freeDeliveryThreshold: Number(e.target.value),
-                            })
-                          }
-                          className="w-full px-3 py-2 border border-[#E5ECE0] bg-[#F7FAF2]"
-                        />
-                      </div>
-                      <div>
-                        <label className="block text-xs font-semibold mb-1">
                           Admin PIN
                         </label>
                         <input
@@ -2348,6 +2284,15 @@ export default function AdminDashboardPage() {
                           className="w-full px-3 py-2 border border-[#E5ECE0] bg-[#F7FAF2]"
                         />
                       </div>
+                    </div>
+                    <div className="p-3 bg-[#F7FAF2] border border-[#E5ECE0] text-xs text-[#5A655C] leading-relaxed">
+                      <strong className="text-[#111612]">
+                        Nationwide Delivery Policy:
+                      </strong>{" "}
+                      No delivery fees are displayed or added at checkout.
+                      Customers are informed that delivery is available
+                      everywhere in Ghana and the delivery fee is communicated
+                      directly upon order placement.
                     </div>
                   </div>
                 </div>
@@ -2425,7 +2370,6 @@ export default function AdminDashboardPage() {
                       >
                         <option value="percent">% Off</option>
                         <option value="fixed">GH₵ Off</option>
-                        <option value="free_delivery">Free Delivery</option>
                       </select>
                       <input
                         type="number"
@@ -2893,8 +2837,10 @@ export default function AdminDashboardPage() {
                   }
                   className="w-full px-3 py-2 border border-[#E5ECE0] bg-[#F7FAF2]"
                 >
-                  <option value="delivery">Delivery</option>
-                  <option value="pickup">Showroom Pickup (Free)</option>
+                  <option value="delivery">Delivery (Fee arranged)</option>
+                  <option value="pickup">
+                    Showroom Pickup (Kumasi, Abuakwa)
+                  </option>
                 </select>
               </div>
               <div>

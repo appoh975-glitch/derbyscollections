@@ -72,23 +72,19 @@ export async function POST(req: NextRequest) {
 
     const deliveryType =
       body.deliveryType === "pickup" ? "pickup" : "delivery";
-    const region = String(body.region || "Greater Accra");
-    let deliveryFee = getDeliveryFee(region, deliveryType, subtotal, settings);
+    const region = String(body.region || "Ashanti (Kumasi)");
+    const deliveryFee = getDeliveryFee(region, deliveryType, subtotal, settings);
     const promoResult = evaluatePromoCode(
       String(body.promoCode || ""),
       subtotal,
       deliveryFee,
       settings.promoCodes || []
     );
-    let promoDiscount = 0;
-    if (promoResult.valid) {
-      if (promoResult.waivesDelivery) {
-        deliveryFee = 0;
-      } else {
-        promoDiscount = promoResult.discount;
-      }
-    }
-    const total = Math.max(0, subtotal - promoDiscount + deliveryFee);
+    const promoDiscount =
+      promoResult.valid && !promoResult.waivesDelivery
+        ? promoResult.discount
+        : 0;
+    const total = Math.max(0, subtotal - promoDiscount);
     const savings = Math.max(0, retailSubtotal - subtotal);
 
     const paymentMethod: PaymentMethod =

@@ -15,7 +15,7 @@ export default function WholesalePage() {
   const [businessName, setBusinessName] = useState("");
   const [contactName, setContactName] = useState("");
   const [phone, setPhone] = useState("");
-  const [city, setCity] = useState("Accra");
+  const [city, setCity] = useState("Kumasi");
   const [notes, setNotes] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [submittedId, setSubmittedId] = useState<string | null>(null);
@@ -127,7 +127,7 @@ export default function WholesalePage() {
   };
 
   return (
-    <div className="bg-white pb-28">
+    <div className="bg-white pb-24 overflow-x-clip">
       {/* Hero Banner */}
       <section className="relative bg-[#111612] text-white overflow-hidden">
         <div className="absolute inset-0 opacity-35">
@@ -142,43 +142,41 @@ export default function WholesalePage() {
         </div>
         <div className="absolute inset-0 bg-gradient-to-r from-[#111612] via-[#111612]/85 to-[#111612]/45" />
 
-        <div className="relative max-w-7xl mx-auto px-4 sm:px-6 py-16 sm:py-20">
-          <p className="text-[11px] tracking-[0.24em] uppercase text-[#B8E639] font-semibold">
-            Ghana Wholesale &amp; Bulk Orders
+        <div className="relative max-w-7xl mx-auto px-4 sm:px-6 py-10 sm:py-14">
+          <p className="text-[10px] sm:text-[11px] tracking-[0.22em] uppercase text-[#B8E639] font-semibold">
+            {settings.city} · Ghana Wholesale &amp; Bulk Orders
           </p>
-          <h1 className="font-display text-4xl sm:text-6xl font-medium mt-3 max-w-2xl leading-[1.06]">
+          <h1 className="font-display text-3xl sm:text-5xl font-medium mt-2 max-w-2xl leading-[1.06]">
             {formatGHS(settings.defaultWholesalePrice)} Per Set From{" "}
             {settings.wholesaleMinSets}+ Pieces
           </h1>
-          <p className="text-sm sm:text-base text-white/80 mt-4 max-w-xl leading-relaxed">
+          <p className="text-xs sm:text-sm text-white/80 mt-3 max-w-xl leading-relaxed">
             Mix &amp; match any{" "}
             <strong className="text-white">
               {settings.wholesaleMinSets}+ sets
             </strong>{" "}
             across all 13 colorways and sizes{" "}
-            <strong className="text-white">L, XL, 2XL &amp; 3XL</strong>. Save{" "}
-            {formatGHS(
-              settings.defaultRetailPrice - settings.defaultWholesalePrice
-            )}{" "}
-            per set automatically.
+            <strong className="text-white">L, XL, 2XL &amp; 3XL</strong>. We
+            deliver nationwide across Ghana — delivery cost is arranged when
+            your order is confirmed.
           </p>
         </div>
       </section>
 
       {/* Bulk Mix & Match Matrix */}
-      <section className="max-w-7xl mx-auto px-4 sm:px-6 pt-12">
-        <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-6 pb-5 border-b border-[#E5ECE0]">
+      <section className="max-w-7xl mx-auto px-3 sm:px-6 pt-8 sm:pt-10">
+        <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3 mb-5 pb-4 border-b border-[#E5ECE0]">
           <div>
-            <h2 className="font-display text-3xl font-medium text-[#111612]">
+            <h2 className="font-display text-2xl sm:text-3xl font-medium text-[#111612]">
               1. Mix &amp; Match Your Pack (L – 3XL)
             </h2>
-            <p className="text-xs text-[#5A655C] mt-1">
+            <p className="text-xs text-[#5A655C] mt-0.5">
               Select quantities across any style and size. Once you reach{" "}
               {settings.wholesaleMinSets} sets, every piece prices at{" "}
               {formatGHS(settings.defaultWholesalePrice)}.
             </p>
           </div>
-          <div className="px-4 py-2 bg-[#F7FAF2] border border-[#E5ECE0] text-xs font-semibold">
+          <div className="px-3.5 py-2 bg-[#F7FAF2] border border-[#E5ECE0] text-xs font-semibold self-start sm:self-auto">
             Selected:{" "}
             <span className="text-[#4A730B]">{summary.totalSets} sets</span> ·{" "}
             {formatGHS(summary.activeTotal)}
@@ -189,10 +187,10 @@ export default function WholesalePage() {
           {activeProducts.map((product) => (
             <div
               key={product.id}
-              className="bg-white p-4 flex flex-col md:flex-row md:items-center justify-between gap-4"
+              className="bg-white p-3 sm:p-4 flex flex-col md:flex-row md:items-center justify-between gap-3"
             >
-              <div className="flex items-center gap-3.5">
-                <div className="relative w-14 h-18 overflow-hidden bg-[#F7FAF2] border border-[#E5ECE0] shrink-0">
+              <div className="flex items-center gap-3 min-w-0">
+                <div className="relative w-12 h-14 sm:w-14 sm:h-16 overflow-hidden bg-[#F7FAF2] border border-[#E5ECE0] shrink-0">
                   <Image
                     src={product.rackImage}
                     alt={product.shortName}
@@ -201,14 +199,14 @@ export default function WholesalePage() {
                     className="object-cover"
                   />
                 </div>
-                <div>
-                  <p className="text-[10px] uppercase tracking-[0.18em] text-[#5A655C] font-medium">
+                <div className="min-w-0">
+                  <p className="text-[9px] sm:text-[10px] uppercase tracking-[0.16em] text-[#5A655C] font-medium">
                     {product.collectionLabel}
                   </p>
-                  <p className="text-sm font-medium text-[#111612]">
+                  <p className="text-sm font-medium text-[#111612] truncate">
                     {product.shortName}
                   </p>
-                  <p className="text-xs text-[#5A655C]">
+                  <p className="text-[11px] sm:text-xs text-[#5A655C]">
                     Wholesale{" "}
                     <strong className="text-[#4A730B]">
                       {formatGHS(product.wholesalePrice)}
@@ -218,14 +216,14 @@ export default function WholesalePage() {
                 </div>
               </div>
 
-              <div className="grid grid-cols-4 gap-2 sm:gap-3">
+              <div className="grid grid-cols-4 gap-1.5 sm:gap-2.5 w-full md:w-auto">
                 {ALL_SIZES.map((sz) => {
                   const key = `${product.id}__${sz}`;
                   const qty = pack[key] || 0;
                   return (
                     <div
                       key={sz}
-                      className={`p-2 border text-center ${
+                      className={`p-1.5 sm:p-2 border text-center ${
                         qty > 0
                           ? "bg-[#F7FAF2] border-[#4A730B]"
                           : "bg-white border-[#E5ECE0]"
@@ -234,23 +232,25 @@ export default function WholesalePage() {
                       <span className="block text-[10px] font-semibold text-[#111612] mb-1">
                         {sz}
                       </span>
-                      <div className="flex items-center justify-center gap-1">
+                      <div className="flex items-center justify-center gap-0.5 sm:gap-1">
                         <button
                           type="button"
                           onClick={() => updateCell(product.id, sz, -1)}
-                          className="w-6 h-6 bg-[#F7FAF2] border border-[#E5ECE0] flex items-center justify-center hover:bg-[#111612] hover:text-white cursor-pointer"
+                          className="w-5 h-5 sm:w-6 sm:h-6 bg-[#F7FAF2] border border-[#E5ECE0] flex items-center justify-center hover:bg-[#111612] hover:text-white cursor-pointer shrink-0"
                           aria-label={`Remove ${sz}`}
                         >
-                          <Minus className="w-3 h-3" />
+                          <Minus className="w-2.5 h-2.5 sm:w-3 sm:h-3" />
                         </button>
-                        <span className="w-5 text-xs font-semibold">{qty}</span>
+                        <span className="w-4 sm:w-5 text-[11px] sm:text-xs font-semibold">
+                          {qty}
+                        </span>
                         <button
                           type="button"
                           onClick={() => updateCell(product.id, sz, 1)}
-                          className="w-6 h-6 bg-[#111612] text-white flex items-center justify-center hover:bg-[#B8E639] hover:text-[#111612] cursor-pointer"
+                          className="w-5 h-5 sm:w-6 sm:h-6 bg-[#111612] text-white flex items-center justify-center hover:bg-[#B8E639] hover:text-[#111612] cursor-pointer shrink-0"
                           aria-label={`Add ${sz}`}
                         >
-                          <Plus className="w-3 h-3" />
+                          <Plus className="w-2.5 h-2.5 sm:w-3 sm:h-3" />
                         </button>
                       </div>
                     </div>
@@ -262,13 +262,14 @@ export default function WholesalePage() {
         </div>
 
         {/* Wholesale Proforma Form */}
-        <div className="mt-14 bg-[#F7FAF2] border border-[#E5ECE0] p-6 sm:p-8 max-w-2xl">
-          <h2 className="font-display text-3xl font-medium text-[#111612]">
+        <div className="mt-10 bg-[#F7FAF2] border border-[#E5ECE0] p-5 sm:p-7 max-w-2xl">
+          <h2 className="font-display text-2xl sm:text-3xl font-medium text-[#111612]">
             2. Request a Wholesale Invoice on WhatsApp
           </h2>
-          <p className="text-xs text-[#5A655C] mt-1 mb-6">
-            Ordering 10+, 20+, or stocking a boutique outside Accra? Submit your
-            details to log directly to our wholesale desk and open WhatsApp.
+          <p className="text-xs text-[#5A655C] mt-1 mb-5">
+            Ordering 10+, 20+, or stocking a boutique anywhere in Ghana? Submit
+            your details to log directly to our wholesale desk and arrange
+            nationwide delivery on WhatsApp.
           </p>
 
           {submittedId && (

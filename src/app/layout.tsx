@@ -28,13 +28,14 @@ export const metadata: Metadata = {
     template: "%s | Derby's Collection Ghana",
   },
   description:
-    "Derby's Collection interactive menswear showroom. Men's 2-piece co-ord sets in sizes L–3XL. Retail GH₵ 270, Wholesale GH₵ 240 (3+ sets). Pay with Paystack MoMo or WhatsApp. Nationwide Ghana delivery.",
+    "Derby's Collection interactive menswear showroom based in Kumasi, Abuakwa. Men's 2-piece co-ord sets in sizes L–3XL. Retail GH₵ 270, Wholesale GH₵ 240 (3+ sets). Pay with Paystack MoMo or WhatsApp. Nationwide Ghana delivery.",
   keywords: [
     "men's 2-piece sets Ghana",
-    "men's co-ords Accra",
+    "men's co-ords Kumasi",
+    "Derby's Collection Kumasi Abuakwa",
     "wholesale men's wear Ghana",
     "Derby's Collection Ghana",
-    "luxury casual wear Accra",
+    "luxury casual wear Ghana",
     "plus size men's wear Ghana L to 3XL",
     "Paystack MoMo fashion Ghana",
   ],
@@ -105,7 +106,7 @@ export default async function RootLayout({
           rel="stylesheet"
         />
       </head>
-      <body className="min-h-screen flex flex-col antialiased">
+      <body className="min-h-screen flex flex-col antialiased overflow-x-clip max-w-full">
         <script
           type="application/ld+json"
           dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
@@ -115,7 +116,9 @@ export default async function RootLayout({
           initialSettings={db.settings}
         >
           <Navbar />
-          <main className="flex-1">{children}</main>
+          <main className="flex-1 w-full max-w-full overflow-x-clip">
+            {children}
+          </main>
           <Footer />
           <BagDrawer />
           <ClosetDrawer />

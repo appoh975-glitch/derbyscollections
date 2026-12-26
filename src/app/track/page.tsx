@@ -72,15 +72,15 @@ function TrackContent() {
   }, [searchParams]);
 
   return (
-    <div className="bg-white max-w-3xl mx-auto px-4 sm:px-6 py-14 sm:py-16">
-      <div className="text-center mb-8">
-        <p className="text-[11px] tracking-[0.24em] uppercase text-[#4A730B] font-semibold">
+    <div className="bg-white max-w-3xl mx-auto px-3 sm:px-6 py-8 sm:py-12 overflow-x-clip">
+      <div className="text-center mb-6">
+        <p className="text-[10px] sm:text-[11px] tracking-[0.22em] uppercase text-[#4A730B] font-semibold">
           Derby&apos;s Dispatch Tracker
         </p>
-        <h1 className="font-display text-4xl sm:text-5xl font-medium text-[#111612] mt-1">
+        <h1 className="font-display text-3xl sm:text-5xl font-medium text-[#111612] mt-0.5">
           Track Your Order
         </h1>
-        <p className="text-sm text-[#5A655C] mt-2">
+        <p className="text-xs sm:text-sm text-[#5A655C] mt-1.5">
           Enter your Order ID (e.g. <code>DC-2026-4821</code>) or the phone
           number you checked out with.
         </p>
@@ -91,21 +91,21 @@ function TrackContent() {
           e.preventDefault();
           performLookup(query);
         }}
-        className="flex gap-2 mb-8"
+        className="flex gap-2 mb-6"
       >
-        <div className="relative flex-1">
-          <Search className="w-4 h-4 text-[#5A655C] absolute left-4 top-1/2 -translate-y-1/2" />
+        <div className="relative flex-1 min-w-0">
+          <Search className="w-4 h-4 text-[#5A655C] absolute left-3.5 top-1/2 -translate-y-1/2" />
           <input
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder="Order ID or Phone Number..."
-            className="w-full pl-11 pr-4 py-3.5 bg-[#F7FAF2] border border-[#E5ECE0] text-sm focus:outline-none focus:border-[#4A730B]"
+            className="w-full pl-10 pr-3 py-3 bg-[#F7FAF2] border border-[#E5ECE0] text-sm focus:outline-none focus:border-[#4A730B]"
           />
         </div>
         <button
           type="submit"
           disabled={loading}
-          className="px-6 py-3.5 bg-[#111612] text-white text-[11px] tracking-[0.16em] uppercase font-semibold cursor-pointer inline-flex items-center gap-2 disabled:opacity-60"
+          className="px-4 sm:px-6 py-3 bg-[#111612] text-white text-[10px] sm:text-[11px] tracking-[0.16em] uppercase font-semibold cursor-pointer inline-flex items-center gap-1.5 disabled:opacity-60 shrink-0"
         >
           {loading && <Loader2 className="w-3.5 h-3.5 animate-spin text-[#B8E639]" />}
           {loading ? "Checking..." : "Track"}
@@ -157,16 +157,16 @@ function TrackContent() {
                   This order has been cancelled.
                 </div>
               ) : (
-                <div className="grid grid-cols-5 gap-2">
+                <div className="grid grid-cols-5 gap-1 sm:gap-2">
                   {STEPS.map((step, idx) => {
                     const done = idx <= currentIdx;
                     return (
                       <div
                         key={step.key}
-                        className="flex flex-col items-center text-center gap-1.5"
+                        className="flex flex-col items-center text-center gap-1"
                       >
                         <div
-                          className={`w-9 h-9 flex items-center justify-center border transition-colors ${
+                          className={`w-8 h-8 sm:w-9 sm:h-9 flex items-center justify-center border transition-colors ${
                             done
                               ? "bg-[#111612] text-[#B8E639] border-[#111612]"
                               : "bg-[#F7FAF2] text-[#5A655C] border-[#E5ECE0]"
@@ -175,7 +175,7 @@ function TrackContent() {
                           {step.icon}
                         </div>
                         <span
-                          className={`text-[10px] font-semibold ${
+                          className={`text-[9px] sm:text-[10px] font-semibold leading-tight ${
                             done ? "text-[#111612]" : "text-[#5A655C]"
                           }`}
                         >

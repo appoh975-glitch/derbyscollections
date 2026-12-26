@@ -37,11 +37,10 @@ export function evaluatePromoCode(
   }
   if (match.type === "free_delivery") {
     return {
-      valid: true,
-      code: match.code,
-      discount: deliveryFee,
-      waivesDelivery: true,
-      message: `${match.label} applied!`,
+      valid: false,
+      discount: 0,
+      waivesDelivery: false,
+      message: "Promo code not recognized or expired.",
     };
   }
   if (match.type === "percent") {
@@ -65,8 +64,8 @@ export function evaluatePromoCode(
 }
 
 export const GHANA_REGIONS = [
-  { name: "Greater Accra", zone: "accra" as const },
   { name: "Ashanti (Kumasi)", zone: "major" as const },
+  { name: "Greater Accra", zone: "accra" as const },
   { name: "Western (Takoradi)", zone: "major" as const },
   { name: "Central (Cape Coast)", zone: "major" as const },
   { name: "Eastern (Koforidua)", zone: "major" as const },
@@ -88,17 +87,13 @@ export function formatGHS(amount: number): string {
 }
 
 export function getDeliveryFee(
-  regionName: string,
-  deliveryType: "delivery" | "pickup",
-  subtotal: number,
-  settings: StoreSettings
+  _regionName: string,
+  _deliveryType: "delivery" | "pickup",
+  _subtotal: number,
+  _settings: StoreSettings
 ): number {
-  if (deliveryType === "pickup") return 0;
-  if (subtotal >= settings.freeDeliveryThreshold) return 0;
-  const found = GHANA_REGIONS.find((r) => r.name === regionName);
-  if (!found || found.zone === "accra") return settings.accraDeliveryFee;
-  if (found.zone === "major") return settings.majorCityDeliveryFee;
-  return settings.regionalDeliveryFee;
+  // Delivery fee is arranged and communicated directly when the order is placed.
+  return 0;
 }
 
 export function calculateBagPricing(
@@ -186,10 +181,13 @@ export function buildOrderWhatsAppMessage(order: Order, storeName: string): stri
     ``,
     `Subtotal: ${formatGHS(order.subtotal)}`,
     order.savings > 0 ? `Wholesale Savings: -${formatGHS(order.savings)}` : "",
-    `Delivery (${
-      order.deliveryType === "pickup" ? "Showroom Pickup" : order.region
-    }): ${order.deliveryFee === 0 ? "FREE" : formatGHS(order.deliveryFee)}`,
-    `*Grand Total: ${formatGHS(order.total)}*`,
+    order.promoDiscount && order.promoDiscount > 0
+      ? `Promo (${order.promoCode}): -${formatGHS(order.promoDiscount)}`
+      : "",
+    order.deliveryType === "pickup"
+      ? `Fulfillment: Showroom Pickup (Kumasi, Abuakwa)`
+      : `Delivery: Nationwide Delivery (${order.region}) — fee communicated on confirmation`,
+    `*Outfit Total: ${formatGHS(order.total)}*`,
     `Payment: ${paymentNote}`,
     ``,
     `*Customer Details:*`,
@@ -199,7 +197,7 @@ export function buildOrderWhatsAppMessage(order: Order, storeName: string): stri
       ? `Location: ${order.city}, ${order.region} (${order.landmark}${
           order.digitalAddress ? ` · GPS: ${order.digitalAddress}` : ""
         })`
-      : `Location: Showroom Pickup`,
+      : `Location: Showroom Pickup (Kumasi, Abuakwa)`,
     order.notes ? `Note: ${order.notes}` : "",
   ]
     .filter(Boolean)

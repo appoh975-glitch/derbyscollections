@@ -32,8 +32,8 @@ export default function CheckoutPage() {
   const [deliveryType, setDeliveryType] = useState<"delivery" | "pickup">(
     "delivery"
   );
-  const [region, setRegion] = useState("Greater Accra");
-  const [city, setCity] = useState("Accra");
+  const [region, setRegion] = useState("Ashanti (Kumasi)");
+  const [city, setCity] = useState("Kumasi");
   const [landmark, setLandmark] = useState("");
   const [digitalAddress, setDigitalAddress] = useState("");
   const [notes, setNotes] = useState("");
@@ -57,14 +57,9 @@ export default function CheckoutPage() {
     baseDeliveryFee,
     settings.promoCodes || []
   );
-  const deliveryFee =
-    promoEval.valid && promoEval.waivesDelivery ? 0 : baseDeliveryFee;
   const promoDiscount =
     promoEval.valid && !promoEval.waivesDelivery ? promoEval.discount : 0;
-  const grandTotal = Math.max(
-    0,
-    bagSummary.subtotal - promoDiscount + deliveryFee
-  );
+  const grandTotal = Math.max(0, bagSummary.subtotal - promoDiscount);
 
   const handleCheckout = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -191,22 +186,31 @@ export default function CheckoutPage() {
             </div>
           )}
 
-          <div className="text-left bg-[#F7FAF2] border border-[#E5ECE0] p-5 space-y-2 text-xs">
+          <div className="text-left bg-[#F7FAF2] border border-[#E5ECE0] p-4 sm:p-5 space-y-2 text-xs">
             {confirmedOrder.items.map((i) => (
               <div
                 key={`${i.productId}-${i.size}`}
-                className="flex justify-between"
+                className="flex justify-between gap-2"
               >
                 <span>
                   {i.name} (Size {i.size}) × {i.quantity}
                 </span>
-                <span className="font-semibold">{formatGHS(i.lineTotal)}</span>
+                <span className="font-semibold shrink-0">
+                  {formatGHS(i.lineTotal)}
+                </span>
               </div>
             ))}
             <div className="pt-2 border-t border-[#E5ECE0] flex justify-between font-semibold text-sm text-[#111612]">
-              <span>Grand Total</span>
+              <span>Outfit Total</span>
               <span>{formatGHS(confirmedOrder.total)}</span>
             </div>
+            {confirmedOrder.deliveryType === "delivery" && (
+              <p className="text-[11px] text-[#5A655C] pt-1">
+                Our team will contact you shortly to confirm and communicate
+                your delivery arrangement to {confirmedOrder.city},{" "}
+                {confirmedOrder.region}.
+              </p>
+            )}
           </div>
 
           <div className="flex flex-col sm:flex-row gap-3 pt-2">
@@ -248,34 +252,34 @@ export default function CheckoutPage() {
   }
 
   return (
-    <div className="bg-white max-w-7xl mx-auto px-4 sm:px-6 py-12 sm:py-16">
-      <div className="pb-6 mb-8 border-b border-[#E5ECE0]">
-        <p className="text-[11px] tracking-[0.24em] uppercase text-[#4A730B] font-semibold">
-          Derby&apos;s Collection
+    <div className="bg-white max-w-7xl mx-auto px-3 sm:px-6 py-6 sm:py-10 overflow-x-clip">
+      <div className="pb-4 mb-5 sm:mb-7 border-b border-[#E5ECE0]">
+        <p className="text-[10px] sm:text-[11px] tracking-[0.22em] uppercase text-[#4A730B] font-semibold">
+          Derby&apos;s Collection · {settings.city}
         </p>
-        <h1 className="font-display text-4xl sm:text-5xl font-medium text-[#111612] mt-1">
+        <h1 className="font-display text-3xl sm:text-5xl font-medium text-[#111612] mt-0.5">
           Checkout
         </h1>
       </div>
 
       <form
         onSubmit={handleCheckout}
-        className="grid grid-cols-1 lg:grid-cols-12 gap-10 items-start"
+        className="grid grid-cols-1 lg:grid-cols-12 gap-6 sm:gap-8 items-start"
       >
         {/* Left: Customer & Delivery */}
-        <div className="lg:col-span-7 space-y-6">
+        <div className="lg:col-span-7 space-y-4 sm:space-y-5 min-w-0">
           {error && (
-            <div className="p-4 bg-red-50 border border-red-200 text-xs text-red-700 font-medium">
+            <div className="p-3.5 bg-red-50 border border-red-200 text-xs text-red-700 font-medium">
               {error}
             </div>
           )}
 
           {/* Contact */}
-          <div className="border border-[#E5ECE0] p-6 space-y-4">
+          <div className="border border-[#E5ECE0] p-4 sm:p-5 space-y-3.5">
             <h2 className="text-[11px] font-semibold tracking-[0.2em] uppercase text-[#4A730B]">
               1. Customer Information
             </h2>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
               <div>
                 <label className="block text-xs font-medium mb-1">
                   Full Name *
@@ -285,7 +289,7 @@ export default function CheckoutPage() {
                   value={customerName}
                   onChange={(e) => setCustomerName(e.target.value)}
                   placeholder="Full name"
-                  className="w-full px-4 py-2.5 border border-[#E5ECE0] bg-[#F7FAF2] text-sm focus:outline-none focus:border-[#4A730B]"
+                  className="w-full px-3.5 py-2.5 border border-[#E5ECE0] bg-[#F7FAF2] text-sm focus:outline-none focus:border-[#4A730B]"
                 />
               </div>
               <div>
@@ -297,7 +301,7 @@ export default function CheckoutPage() {
                   value={customerPhone}
                   onChange={(e) => setCustomerPhone(e.target.value)}
                   placeholder="024 / 055 / 020 XXX XXXX"
-                  className="w-full px-4 py-2.5 border border-[#E5ECE0] bg-[#F7FAF2] text-sm focus:outline-none focus:border-[#4A730B]"
+                  className="w-full px-3.5 py-2.5 border border-[#E5ECE0] bg-[#F7FAF2] text-sm focus:outline-none focus:border-[#4A730B]"
                 />
               </div>
             </div>
@@ -310,52 +314,67 @@ export default function CheckoutPage() {
                 value={customerEmail}
                 onChange={(e) => setCustomerEmail(e.target.value)}
                 placeholder="you@example.com"
-                className="w-full px-4 py-2.5 border border-[#E5ECE0] bg-[#F7FAF2] text-sm focus:outline-none focus:border-[#4A730B]"
+                className="w-full px-3.5 py-2.5 border border-[#E5ECE0] bg-[#F7FAF2] text-sm focus:outline-none focus:border-[#4A730B]"
               />
             </div>
           </div>
 
           {/* Delivery */}
-          <div className="border border-[#E5ECE0] p-6 space-y-4">
+          <div className="border border-[#E5ECE0] p-4 sm:p-5 space-y-3.5">
             <h2 className="text-[11px] font-semibold tracking-[0.2em] uppercase text-[#4A730B]">
               2. Ghana Delivery or Pickup
             </h2>
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-2 gap-2.5">
               <button
                 type="button"
                 onClick={() => setDeliveryType("delivery")}
-                className={`p-3.5 border text-left flex items-center gap-3 cursor-pointer ${
+                className={`p-3 border text-left flex items-center gap-2.5 cursor-pointer ${
                   deliveryType === "delivery"
                     ? "bg-[#111612] text-white border-[#111612]"
                     : "bg-[#F7FAF2] text-[#111612] border-[#E5ECE0]"
                 }`}
               >
-                <Truck className="w-4 h-4 text-[#B8E639]" />
-                <div>
-                  <p className="text-xs font-semibold">Nationwide Delivery</p>
-                  <p className="text-[10px] opacity-75">Dispatch / Courier</p>
+                <Truck className="w-4 h-4 text-[#B8E639] shrink-0" />
+                <div className="min-w-0">
+                  <p className="text-xs font-semibold truncate">
+                    Nationwide Delivery
+                  </p>
+                  <p className="text-[10px] opacity-75 truncate">
+                    All 16 Regions
+                  </p>
                 </div>
               </button>
               <button
                 type="button"
                 onClick={() => setDeliveryType("pickup")}
-                className={`p-3.5 border text-left flex items-center gap-3 cursor-pointer ${
+                className={`p-3 border text-left flex items-center gap-2.5 cursor-pointer ${
                   deliveryType === "pickup"
                     ? "bg-[#111612] text-white border-[#111612]"
                     : "bg-[#F7FAF2] text-[#111612] border-[#E5ECE0]"
                 }`}
               >
-                <Store className="w-4 h-4 text-[#B8E639]" />
-                <div>
-                  <p className="text-xs font-semibold">Showroom Pickup</p>
-                  <p className="text-[10px] opacity-75">FREE · {settings.city}</p>
+                <Store className="w-4 h-4 text-[#B8E639] shrink-0" />
+                <div className="min-w-0">
+                  <p className="text-xs font-semibold truncate">
+                    Showroom Pickup
+                  </p>
+                  <p className="text-[10px] opacity-75 truncate">
+                    {settings.city}
+                  </p>
                 </div>
               </button>
             </div>
 
             {deliveryType === "delivery" ? (
-              <div className="space-y-4 pt-2">
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div className="space-y-3.5 pt-1">
+                <div className="p-3 bg-[#F7FAF2] border border-[#E5ECE0] text-[11px] text-[#111612] leading-relaxed">
+                  We deliver everywhere across Ghana from{" "}
+                  <strong>{settings.city}</strong>. Delivery is not free — our
+                  team will confirm and communicate the delivery charge to you
+                  directly once your order is placed.
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
                   <div>
                     <label className="block text-xs font-medium mb-1">
                       Region *
@@ -363,7 +382,7 @@ export default function CheckoutPage() {
                     <select
                       value={region}
                       onChange={(e) => setRegion(e.target.value)}
-                      className="w-full px-4 py-2.5 border border-[#E5ECE0] bg-[#F7FAF2] text-sm focus:outline-none focus:border-[#4A730B]"
+                      className="w-full px-3.5 py-2.5 border border-[#E5ECE0] bg-[#F7FAF2] text-sm focus:outline-none focus:border-[#4A730B]"
                     >
                       {GHANA_REGIONS.map((r) => (
                         <option key={r.name} value={r.name}>
@@ -380,12 +399,12 @@ export default function CheckoutPage() {
                       required
                       value={city}
                       onChange={(e) => setCity(e.target.value)}
-                      placeholder="e.g. East Legon, Spintex, Adum"
-                      className="w-full px-4 py-2.5 border border-[#E5ECE0] bg-[#F7FAF2] text-sm focus:outline-none focus:border-[#4A730B]"
+                      placeholder="e.g. Abuakwa, Adum, East Legon"
+                      className="w-full px-3.5 py-2.5 border border-[#E5ECE0] bg-[#F7FAF2] text-sm focus:outline-none focus:border-[#4A730B]"
                     />
                   </div>
                 </div>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
                   <div>
                     <label className="block text-xs font-medium mb-1">
                       Nearest Landmark *
@@ -395,7 +414,7 @@ export default function CheckoutPage() {
                       value={landmark}
                       onChange={(e) => setLandmark(e.target.value)}
                       placeholder="e.g. Opposite Shell Filling Station"
-                      className="w-full px-4 py-2.5 border border-[#E5ECE0] bg-[#F7FAF2] text-sm focus:outline-none focus:border-[#4A730B]"
+                      className="w-full px-3.5 py-2.5 border border-[#E5ECE0] bg-[#F7FAF2] text-sm focus:outline-none focus:border-[#4A730B]"
                     />
                   </div>
                   <div>
@@ -405,14 +424,14 @@ export default function CheckoutPage() {
                     <input
                       value={digitalAddress}
                       onChange={(e) => setDigitalAddress(e.target.value)}
-                      placeholder="e.g. GA-183-9021"
-                      className="w-full px-4 py-2.5 border border-[#E5ECE0] bg-[#F7FAF2] text-sm focus:outline-none focus:border-[#4A730B]"
+                      placeholder="e.g. AK-183-9021"
+                      className="w-full px-3.5 py-2.5 border border-[#E5ECE0] bg-[#F7FAF2] text-sm focus:outline-none focus:border-[#4A730B]"
                     />
                   </div>
                 </div>
               </div>
             ) : (
-              <div className="p-4 bg-[#F7FAF2] border border-[#E5ECE0] text-xs flex items-start gap-2.5">
+              <div className="p-3.5 bg-[#F7FAF2] border border-[#E5ECE0] text-xs flex items-start gap-2.5">
                 <MapPin className="w-4 h-4 text-[#4A730B] shrink-0 mt-0.5" />
                 <div>
                   <p className="font-semibold text-[#111612]">
@@ -434,13 +453,13 @@ export default function CheckoutPage() {
                 value={notes}
                 onChange={(e) => setNotes(e.target.value)}
                 placeholder="Preferred delivery window or note"
-                className="w-full px-4 py-2.5 border border-[#E5ECE0] bg-[#F7FAF2] text-sm focus:outline-none focus:border-[#4A730B]"
+                className="w-full px-3.5 py-2.5 border border-[#E5ECE0] bg-[#F7FAF2] text-sm focus:outline-none focus:border-[#4A730B]"
               />
             </div>
           </div>
 
           {/* Payment */}
-          <div className="border border-[#E5ECE0] p-6 space-y-3">
+          <div className="border border-[#E5ECE0] p-4 sm:p-5 space-y-2.5">
             <h2 className="text-[11px] font-semibold tracking-[0.2em] uppercase text-[#4A730B]">
               3. Payment Method
             </h2>
@@ -647,20 +666,28 @@ export default function CheckoutPage() {
                 <span>-{formatGHS(promoDiscount)}</span>
               </div>
             )}
-            <div className="flex justify-between">
+            <div className="flex justify-between gap-2">
               <span className="text-[#5A655C]">
                 {deliveryType === "pickup"
                   ? "Showroom Pickup"
                   : `Delivery (${region})`}
               </span>
-              <span className="font-semibold">
-                {deliveryFee === 0 ? "FREE" : formatGHS(deliveryFee)}
+              <span className="font-semibold text-right text-[#111612]">
+                {deliveryType === "pickup"
+                  ? settings.city
+                  : "Confirmed on order"}
               </span>
             </div>
             <div className="pt-3 border-t border-[#E5ECE0] flex justify-between items-baseline text-base font-semibold text-[#111612]">
               <span>Total to Pay</span>
               <span className="text-xl">{formatGHS(grandTotal)}</span>
             </div>
+            {deliveryType === "delivery" && (
+              <p className="text-[11px] text-[#5A655C] leading-snug">
+                Outfit total only. Delivery fee is not free and will be
+                communicated directly when your order is confirmed.
+              </p>
+            )}
           </div>
 
           <button

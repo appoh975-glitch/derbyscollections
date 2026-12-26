@@ -17,13 +17,18 @@ html {
   scroll-behavior: smooth;
   background-color: var(--bg-canvas);
   color: var(--ink-primary);
+  overflow-x: clip;
+  max-width: 100%;
+  -webkit-tap-highlight-color: transparent;
 }
 
 body {
   font-family: var(--font-sans), system-ui, -apple-system, sans-serif;
   background-color: var(--bg-canvas);
   color: var(--ink-primary);
-  overflow-x: hidden;
+  overflow-x: clip;
+  max-width: 100%;
+  touch-action: manipulation;
   -webkit-font-smoothing: antialiased;
 }
 

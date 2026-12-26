@@ -34,26 +34,26 @@ export function Navbar() {
   }
 
   return (
-    <header className="sticky top-0 z-40 w-full">
+    <header className="sticky top-0 z-40 w-full max-w-full overflow-x-clip">
       {/* Crisp Lemon-Green & Deep Ink Announcement Bar */}
-      <div className="bg-[#B8E639] text-[#111612] text-[10px] sm:text-[11px] tracking-[0.2em] uppercase py-2 px-4 text-center font-semibold">
+      <div className="bg-[#B8E639] text-[#111612] text-[9px] sm:text-[11px] tracking-[0.12em] sm:tracking-[0.2em] uppercase py-1.5 px-2.5 sm:px-4 text-center font-semibold leading-tight">
         {settings.announcementText}
       </div>
 
       {/* Pure White Editorial Navigation Bar */}
       <div className="bg-white/95 backdrop-blur-md border-b border-[#E5ECE0]">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-4">
+        <div className="max-w-7xl mx-auto px-3 sm:px-6 h-14 sm:h-16 flex items-center justify-between gap-2 sm:gap-4">
           {/* Left Navigation */}
-          <div className="flex items-center gap-6 flex-1">
+          <div className="flex items-center gap-4 lg:gap-6 flex-1 min-w-0">
             <button
               type="button"
               onClick={() => setMobileOpen(true)}
-              className="md:hidden p-1.5 -ml-1.5 text-[#111612] cursor-pointer"
+              className="md:hidden p-1.5 -ml-1 text-[#111612] cursor-pointer shrink-0"
               aria-label="Open menu"
             >
               <Menu className="w-5 h-5" />
             </button>
-            <nav className="hidden md:flex items-center gap-7">
+            <nav className="hidden md:flex items-center gap-6 lg:gap-7">
               {NAV_LINKS.map((link) => {
                 const active = pathname === link.href;
                 return (
@@ -79,7 +79,7 @@ export function Navbar() {
           {/* Center Official Brand Logo */}
           <Link
             href="/"
-            className="relative h-12 sm:h-13 w-28 sm:w-32 shrink-0 flex items-center justify-center"
+            className="relative h-10 sm:h-12 w-24 sm:w-32 shrink-0 flex items-center justify-center"
             aria-label="Derby's Collection Home"
           >
             <Image
@@ -93,7 +93,7 @@ export function Navbar() {
           </Link>
 
           {/* Right Minimal Utilities */}
-          <div className="flex items-center justify-end gap-2 sm:gap-3 flex-1">
+          <div className="flex items-center justify-end gap-1 sm:gap-2.5 flex-1 min-w-0">
             <button
               type="button"
               onClick={() => setSizeGuideOpen(true)}
@@ -105,7 +105,7 @@ export function Navbar() {
             <button
               type="button"
               onClick={() => setSearchOpen(true)}
-              className="p-2 text-[#111612] hover:text-[#4A730B] transition-colors cursor-pointer"
+              className="p-1.5 sm:p-2 text-[#111612] hover:text-[#4A730B] transition-colors cursor-pointer"
               aria-label="Search outfits"
               title="Search"
             >
@@ -115,7 +115,7 @@ export function Navbar() {
             <button
               type="button"
               onClick={() => setClosetOpen(true)}
-              className="relative p-2 text-[#111612] hover:text-[#4A730B] transition-colors cursor-pointer"
+              className="relative p-1.5 sm:p-2 text-[#111612] hover:text-[#4A730B] transition-colors cursor-pointer"
               aria-label="Open saved closet"
               title="Saved Closet"
             >
@@ -138,7 +138,7 @@ export function Navbar() {
               transition={{ type: "spring", stiffness: 360, damping: 18 }}
               type="button"
               onClick={() => setBagOpen(true)}
-              className="inline-flex items-center gap-2 px-3.5 py-2 bg-[#111612] text-white text-[11px] tracking-[0.16em] uppercase font-medium hover:bg-[#1E2720] transition-colors cursor-pointer"
+              className="inline-flex items-center gap-1.5 sm:gap-2 px-2.5 sm:px-3.5 py-1.5 sm:py-2 bg-[#111612] text-white text-[10px] sm:text-[11px] tracking-[0.14em] uppercase font-medium hover:bg-[#1E2720] transition-colors cursor-pointer shrink-0"
               aria-label="Open shopping bag"
             >
               <ShoppingBag className="w-3.5 h-3.5 text-[#B8E639]" />
