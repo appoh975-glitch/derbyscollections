@@ -5,6 +5,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useStore } from "@/context/StoreContext";
+import { BuiltByRbtechs } from "@/components/BuiltByRbtechs";
 import { buildWhatsAppLink, formatGHS } from "@/lib/ghana";
 
 export function Footer() {
@@ -157,9 +158,17 @@ export function Footer() {
         </div>
       </div>
 
-      <div className="border-t border-white/10 py-4 px-4 text-center text-[11px] text-white/45">
-        © {new Date().getFullYear()} {settings.storeName} · {settings.city}. All
-        rights reserved.
+      <div className="border-t border-white/10 py-4 px-4">
+        <div className="max-w-7xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-2.5 text-[11px] text-white/45">
+          <span>
+            © {new Date().getFullYear()} {settings.storeName} · {settings.city}. All
+            rights reserved.
+          </span>
+          <BuiltByRbtechs
+            siteName={settings.storeName || "Derby's Collection"}
+            siteDomain="derbyscollection.vercel.app"
+          />
+        </div>
       </div>
     </footer>
   );
