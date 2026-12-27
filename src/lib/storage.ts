@@ -359,3 +359,146 @@ export function generateOrderCode(): string {
   const year = new Date().getFullYear();
   return `DC-${year}-${rand}`;
 }
+
+export interface StoredAdminPasskey {
+  credentialId: string;
+  publicKeySpki?: string;
+  encryptedVault?: string;
+  deviceLabel: string;
+  createdAt: string;
+  lastUsedAt?: string | null;
+}
+
+const LOCAL_PASSKEY_FILE = path.join(DATA_DIR, "admin-passkeys.json");
+
+function readLocalPasskeys(): StoredAdminPasskey[] {
+  try {
+    if (!fs.existsSync(LOCAL_PASSKEY_FILE)) return [];
+    const parsed = JSON.parse(fs.readFileSync(LOCAL_PASSKEY_FILE, "utf8"));
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+}
+
+function writeLocalPasskeys(list: StoredAdminPasskey[]): void {
+  try {
+    if (!fs.existsSync(DATA_DIR)) fs.mkdirSync(DATA_DIR, { recursive: true });
+    fs.writeFileSync(LOCAL_PASSKEY_FILE, JSON.stringify(list, null, 2), "utf8");
+  } catch {
+    // Read-only filesystem in serverless; Supabase handles persistence
+  }
+}
+
+export async function listAdminPasskeys(): Promise<StoredAdminPasskey[]> {
+  if (isSupabaseConfigured()) {
+    try {
+      const list = await supabaseRpc<StoredAdminPasskey[]>("derbys_list_passkeys");
+      return Array.isArray(list) ? list : [];
+    } catch {
+      return [];
+    }
+  }
+  return readLocalPasskeys().map(({ credentialId, deviceLabel, createdAt, lastUsedAt }) => ({
+    credentialId,
+    deviceLabel,
+    createdAt,
+    lastUsedAt,
+  }));
+}
+
+export async function getAdminPasskeyById(
+  credentialId: string
+): Promise<StoredAdminPasskey | null> {
+  if (isSupabaseConfigured()) {
+    try {
+      return await supabaseRpc<StoredAdminPasskey | null>("derbys_get_passkey", {
+        p_credential_id: credentialId,
+      });
+    } catch {
+      return null;
+    }
+  }
+  return readLocalPasskeys().find((k) => k.credentialId === credentialId) || null;
+}
+
+export async function touchAdminPasskey(credentialId: string): Promise<void> {
+  if (isSupabaseConfigured()) {
+    await supabaseRpc("derbys_touch_passkey", {
+      p_credential_id: credentialId,
+    }).catch(() => {});
+    return;
+  }
+  const list = readLocalPasskeys();
+  const idx = list.findIndex((k) => k.credentialId === credentialId);
+  if (idx >= 0) {
+    list[idx].lastUsedAt = new Date().toISOString();
+    writeLocalPasskeys(list);
+  }
+}
+
+export async function registerAdminPasskeyRecord(params: {
+  pin: string;
+  credentialId: string;
+  publicKeySpki: string;
+  encryptedVault: string;
+  deviceLabel: string;
+}): Promise<{ ok: boolean; unauthorized?: boolean }> {
+  if (isSupabaseConfigured()) {
+    try {
+      await supabaseRpc("derbys_register_passkey", {
+        p_pin: params.pin,
+        p_credential_id: params.credentialId,
+        p_public_key_spki: params.publicKeySpki,
+        p_encrypted_vault: params.encryptedVault,
+        p_device_label: params.deviceLabel,
+      });
+      return { ok: true };
+    } catch (err) {
+      if (String(err).includes("42501")) return { ok: false, unauthorized: true };
+      throw err;
+    }
+  }
+  const db = ensureLocalFile();
+  const validPin = process.env.ADMIN_PIN || db.settings.adminPin || "2026";
+  if (params.pin !== validPin) return { ok: false, unauthorized: true };
+  const list = readLocalPasskeys().filter(
+    (k) => k.credentialId !== params.credentialId
+  );
+  const now = new Date().toISOString();
+  list.unshift({
+    credentialId: params.credentialId,
+    publicKeySpki: params.publicKeySpki,
+    encryptedVault: params.encryptedVault,
+    deviceLabel: params.deviceLabel,
+    createdAt: now,
+    lastUsedAt: now,
+  });
+  writeLocalPasskeys(list);
+  return { ok: true };
+}
+
+export async function deleteAdminPasskeyRecord(
+  pin: string,
+  credentialId: string
+): Promise<{ ok: boolean; unauthorized?: boolean }> {
+  if (isSupabaseConfigured()) {
+    try {
+      await supabaseRpc("derbys_delete_passkey", {
+        p_pin: pin,
+        p_credential_id: credentialId,
+      });
+      return { ok: true };
+    } catch (err) {
+      if (String(err).includes("42501")) return { ok: false, unauthorized: true };
+      throw err;
+    }
+  }
+  const db = ensureLocalFile();
+  const validPin = process.env.ADMIN_PIN || db.settings.adminPin || "2026";
+  if (pin !== validPin) return { ok: false, unauthorized: true };
+  writeLocalPasskeys(
+    readLocalPasskeys().filter((k) => k.credentialId !== credentialId)
+  );
+  return { ok: true };
+}

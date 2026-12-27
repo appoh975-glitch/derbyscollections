@@ -16,6 +16,7 @@ import {
   ExternalLink,
   Eye,
   EyeOff,
+  Fingerprint,
   Loader2,
   Lock,
   LogOut,
@@ -24,11 +25,15 @@ import {
   Package,
   Phone,
   Plus,
+  PlusSquare,
   RefreshCw,
   Search,
   Settings,
+  Share,
+  ShieldCheck,
   Shirt,
   ShoppingBag,
+  Smartphone,
   Trash2,
   Users,
   X,
@@ -36,6 +41,14 @@ import {
 import { useStore } from "@/context/StoreContext";
 import { BrandLoader } from "@/components/BrandLoader";
 import { DeleteConfirmModal } from "@/components/DeleteConfirmModal";
+import {
+  clearLocalDevicePasskey,
+  getBiometricLabel,
+  hasLocalDevicePasskey,
+  isBiometricSupported,
+  loginWithAdminBiometric,
+  registerAdminBiometric,
+} from "@/lib/adminPasskeyClient";
 import {
   buildCustomerStatusWhatsApp,
   buildOrderWhatsAppMessage,
@@ -98,6 +111,20 @@ const STATUS_LIST: OrderStatus[] = [
 ];
 
 const PIN_SESSION_KEY = "derbys_admin_pin_v1";
+const TOKEN_SESSION_KEY = "derbys_admin_token_v1";
+const IDLE_AUTO_LOCK_MS = 15 * 60 * 1000; // 15 minutes
+
+interface AdminPasskeyInfo {
+  credentialId: string;
+  deviceLabel: string;
+  createdAt: string;
+  lastUsedAt?: string | null;
+}
+
+interface BeforeInstallPromptEvent extends Event {
+  prompt: () => Promise<void>;
+  userChoice: Promise<{ outcome: "accepted" | "dismissed" }>;
+}
 
 function compressPhotoFile(
   file: File,
@@ -219,6 +246,20 @@ export default function AdminDashboardPage() {
   const [newPromoMin, setNewPromoMin] = useState(270);
   const [newPromoLabel, setNewPromoLabel] = useState("");
 
+  // Security, Biometrics & Installable PWA App State
+  const [sessionToken, setSessionToken] = useState<string | null>(null);
+  const [passkeys, setPasskeys] = useState<AdminPasskeyInfo[]>([]);
+  const [serverHasPasskeys, setServerHasPasskeys] = useState(false);
+  const [biometricSupported, setBiometricSupported] = useState(false);
+  const [biometricLabel, setBiometricLabel] = useState("Fingerprint / Face ID");
+  const [biometricBusy, setBiometricBusy] = useState(false);
+  const [localPasskeyReady, setLocalPasskeyReady] = useState(false);
+  const [installPrompt, setInstallPrompt] =
+    useState<BeforeInstallPromptEvent | null>(null);
+  const [installGuideOpen, setInstallGuideOpen] = useState(false);
+  const [isStandaloneApp, setIsStandaloneApp] = useState(false);
+  const [isIosDevice, setIsIosDevice] = useState(false);
+
   const showToast = useCallback((msg: string, tone: "ok" | "err" = "ok") => {
     setToast({ msg, tone });
     setTimeout(() => setToast(null), 3000);
@@ -228,26 +269,109 @@ export default function AdminDashboardPage() {
     setBusyMap((prev) => ({ ...prev, [key]: val }));
   };
 
+  const getAuthHeaders = useCallback((): Record<string, string> => {
+    if (sessionToken) return { "x-admin-token": sessionToken };
+    if (authPin) return { "x-admin-pin": authPin };
+    return {};
+  }, [sessionToken, authPin]);
+
+  const lockDashboard = useCallback((notice?: string) => {
+    setAuthPin(null);
+    setSessionToken(null);
+    setPinInput("");
+    try {
+      window.sessionStorage.removeItem(TOKEN_SESSION_KEY);
+      window.sessionStorage.removeItem(PIN_SESSION_KEY);
+    } catch {
+      // ignore
+    }
+    if (notice) setAuthError(notice);
+  }, []);
+
+  // Detect Biometrics, Standalone PWA Mode, Service Worker & Install Prompt
+  useEffect(() => {
+    setBiometricSupported(isBiometricSupported());
+    setBiometricLabel(getBiometricLabel());
+    setLocalPasskeyReady(hasLocalDevicePasskey());
+    setIsIosDevice(/iphone|ipad|ipod/i.test(navigator.userAgent || ""));
+    const navStandalone = (navigator as Navigator & { standalone?: boolean })
+      .standalone;
+    setIsStandaloneApp(
+      Boolean(
+        window.matchMedia?.("(display-mode: standalone)")?.matches ||
+          navStandalone === true
+      )
+    );
+
+    if ("serviceWorker" in navigator) {
+      navigator.serviceWorker.register("/sw.js").catch(() => {});
+    }
+
+    fetch("/api/admin/passkey", { cache: "no-store" })
+      .then((r) => r.json())
+      .then((d) => {
+        if (d?.hasPasskeys) setServerHasPasskeys(true);
+      })
+      .catch(() => {});
+
+    const onBeforeInstall = (e: Event) => {
+      e.preventDefault();
+      setInstallPrompt(e as BeforeInstallPromptEvent);
+    };
+    const onInstalled = () => {
+      setIsStandaloneApp(true);
+      setInstallPrompt(null);
+      showToast("Derby's Admin app installed!");
+    };
+    window.addEventListener("beforeinstallprompt", onBeforeInstall);
+    window.addEventListener("appinstalled", onInstalled);
+    return () => {
+      window.removeEventListener("beforeinstallprompt", onBeforeInstall);
+      window.removeEventListener("appinstalled", onInstalled);
+    };
+  }, [showToast]);
+
   const fetchAdminData = useCallback(
-    async (pin: string, silent = false) => {
+    async (
+      credential: string,
+      silent = false,
+      mode: "pin" | "token" = "pin"
+    ) => {
       if (!silent) setUnlocking(true);
       else setRefreshing(true);
       setAuthError(null);
       try {
+        const headers: Record<string, string> =
+          mode === "token"
+            ? { "x-admin-token": credential }
+            : { "x-admin-pin": credential };
         const res = await fetch("/api/admin", {
-          headers: { "x-admin-pin": pin },
+          headers,
           cache: "no-store",
         });
+        const data = await res.json().catch(() => ({}));
         if (!res.ok) {
           setAuthPin(null);
-          setAuthError("Incorrect Admin PIN. Default PIN is 2026.");
+          setSessionToken(null);
+          try {
+            window.sessionStorage.removeItem(TOKEN_SESSION_KEY);
+            window.sessionStorage.removeItem(PIN_SESSION_KEY);
+          } catch {
+            // ignore
+          }
+          setAuthError(
+            data?.error || "Incorrect Admin PIN. Default PIN is 2026."
+          );
           return false;
         }
-        const data = await res.json();
         setProducts(data.products || []);
         setOrders(data.orders || []);
         setInquiries(data.wholesaleInquiries || []);
         setSettings(data.settings || null);
+        if (Array.isArray(data.passkeys)) {
+          setPasskeys(data.passkeys);
+          setServerHasPasskeys(data.passkeys.length > 0);
+        }
         if (data.products?.[0]?.id) {
           setMoProductId((prev) => prev || data.products[0].id);
         }
@@ -256,7 +380,11 @@ export default function AdminDashboardPage() {
           setBulkWholesale(data.settings.defaultWholesalePrice || 240);
         }
         if (data.meta) setMeta(data.meta);
-        setAuthPin(pin);
+
+        const nextToken = data.sessionToken || (mode === "token" ? credential : null);
+        setSessionToken(nextToken);
+        setAuthPin(nextToken ? "__TOKEN__" : credential);
+        setPinInput("");
         setLastSyncedAt(
           new Date().toLocaleTimeString([], {
             hour: "2-digit",
@@ -264,7 +392,10 @@ export default function AdminDashboardPage() {
           })
         );
         try {
-          window.sessionStorage.setItem(PIN_SESSION_KEY, pin);
+          window.sessionStorage.removeItem(PIN_SESSION_KEY);
+          if (nextToken) {
+            window.sessionStorage.setItem(TOKEN_SESSION_KEY, nextToken);
+          }
         } catch {
           // ignore
         }
@@ -283,9 +414,14 @@ export default function AdminDashboardPage() {
 
   useEffect(() => {
     try {
-      const saved = window.sessionStorage.getItem(PIN_SESSION_KEY);
-      if (saved) {
-        fetchAdminData(saved, false);
+      const savedToken = window.sessionStorage.getItem(TOKEN_SESSION_KEY);
+      if (savedToken) {
+        fetchAdminData(savedToken, false, "token");
+        return;
+      }
+      const legacyPin = window.sessionStorage.getItem(PIN_SESSION_KEY);
+      if (legacyPin) {
+        fetchAdminData(legacyPin, false, "pin");
         return;
       }
     } catch {
@@ -294,6 +430,108 @@ export default function AdminDashboardPage() {
     setInitialBooting(false);
   }, [fetchAdminData]);
 
+  // 15-Minute Inactivity Auto-Lock Shield
+  useEffect(() => {
+    if (!authPin) return;
+    let timer: ReturnType<typeof setTimeout>;
+    const resetTimer = () => {
+      clearTimeout(timer);
+      timer = setTimeout(() => {
+        lockDashboard("Locked automatically after 15 minutes of inactivity.");
+      }, IDLE_AUTO_LOCK_MS);
+    };
+    resetTimer();
+    const events = ["pointerdown", "keydown", "touchstart"];
+    events.forEach((ev) => window.addEventListener(ev, resetTimer, { passive: true }));
+    return () => {
+      clearTimeout(timer);
+      events.forEach((ev) => window.removeEventListener(ev, resetTimer));
+    };
+  }, [authPin, lockDashboard]);
+
+  const handleBiometricUnlock = async () => {
+    setBiometricBusy(true);
+    setAuthError(null);
+    try {
+      const res = await loginWithAdminBiometric();
+      if (!res.ok || !res.sessionToken) {
+        setAuthError(
+          res.message || "Biometric unlock failed. Please use your PIN."
+        );
+        return;
+      }
+      const ok = await fetchAdminData(res.sessionToken, false, "token");
+      if (ok) {
+        showToast(`Unlocked with ${res.deviceLabel || biometricLabel}`);
+      }
+    } finally {
+      setBiometricBusy(false);
+    }
+  };
+
+  const handleEnableBiometrics = async () => {
+    setBiometricBusy(true);
+    try {
+      const res = await registerAdminBiometric(getAuthHeaders());
+      if (!res.ok) {
+        showToast(res.message || "Could not enable biometrics.", "err");
+        return;
+      }
+      setLocalPasskeyReady(true);
+      setServerHasPasskeys(true);
+      if (res.passkeys) setPasskeys(res.passkeys);
+      showToast(`${res.deviceLabel || biometricLabel} enabled for 1-tap unlock!`);
+    } finally {
+      setBiometricBusy(false);
+    }
+  };
+
+  const handleRevokePasskey = (pk: AdminPasskeyInfo) => {
+    setConfirmDialog({
+      eyebrow: "Revoke Trusted Device",
+      title: `Remove ${pk.deviceLabel}?`,
+      highlight: `${pk.deviceLabel} · Added ${new Date(pk.createdAt).toLocaleDateString()}`,
+      description:
+        "This device will no longer be able to unlock Derby's Admin with Fingerprint or Face ID until re-registered.",
+      confirmLabel: "Revoke Device Access",
+      onConfirm: async () => {
+        const res = await fetch("/api/admin/passkey", {
+          method: "POST",
+          headers: { "Content-Type": "application/json", ...getAuthHeaders() },
+          body: JSON.stringify({
+            action: "delete",
+            credentialId: pk.credentialId,
+          }),
+        });
+        const data = await res.json().catch(() => ({}));
+        if (res.ok && data.ok) {
+          const next = Array.isArray(data.passkeys) ? data.passkeys : [];
+          setPasskeys(next);
+          setServerHasPasskeys(next.length > 0);
+          if (next.length === 0) {
+            clearLocalDevicePasskey();
+            setLocalPasskeyReady(false);
+          }
+          showToast(`Revoked ${pk.deviceLabel}.`);
+        } else {
+          showToast("Could not revoke device.", "err");
+        }
+      },
+    });
+  };
+
+  const handleInstallAppClick = async () => {
+    if (installPrompt) {
+      await installPrompt.prompt();
+      const choice = await installPrompt.userChoice;
+      if (choice.outcome === "accepted") {
+        setInstallPrompt(null);
+      }
+      return;
+    }
+    setInstallGuideOpen(true);
+  };
+
   const adminPost = async (payload: Record<string, unknown>) => {
     if (!authPin) return null;
     try {
@@ -301,15 +539,27 @@ export default function AdminDashboardPage() {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
-          "x-admin-pin": authPin,
+          ...getAuthHeaders(),
         },
         body: JSON.stringify(payload),
       });
+      if (res.status === 401 || res.status === 429) {
+        lockDashboard("Session expired. Please unlock again.");
+        return null;
+      }
       if (!res.ok) {
         showToast("Action failed — check connection and retry.", "err");
         return null;
       }
       const data = await res.json();
+      if (data?.sessionToken) {
+        setSessionToken(data.sessionToken);
+        try {
+          window.sessionStorage.setItem(TOKEN_SESSION_KEY, data.sessionToken);
+        } catch {
+          // ignore
+        }
+      }
       await refreshStore();
       setLastSyncedAt(
         new Date().toLocaleTimeString([], {
@@ -701,7 +951,8 @@ export default function AdminDashboardPage() {
         });
         if (patchRes?.order) created = patchRes.order;
       }
-      if (authPin) await fetchAdminData(authPin, true);
+      if (sessionToken) await fetchAdminData(sessionToken, true, "token");
+      else if (authPin) await fetchAdminData(authPin, true, "pin");
       setShowNewOrder(false);
       setMoName("");
       setMoPhone("");
@@ -1006,7 +1257,7 @@ export default function AdminDashboardPage() {
           <form
             onSubmit={(e) => {
               e.preventDefault();
-              fetchAdminData(pinInput);
+              fetchAdminData(pinInput, false, "pin");
             }}
             className="space-y-4"
           >
@@ -1015,9 +1266,10 @@ export default function AdminDashboardPage() {
               <input
                 type="password"
                 inputMode="numeric"
+                autoComplete="current-password"
                 value={pinInput}
                 onChange={(e) => setPinInput(e.target.value)}
-                placeholder="Enter PIN (default: 2026)"
+                placeholder="Enter Admin PIN"
                 className="w-full pl-11 pr-4 py-3.5 bg-black/40 border border-white/15 text-center tracking-[0.4em] text-base font-bold focus:outline-none focus:border-[#B8E639]"
               />
             </div>
@@ -1028,13 +1280,51 @@ export default function AdminDashboardPage() {
 
             <button
               type="submit"
-              disabled={unlocking}
+              disabled={unlocking || biometricBusy}
               className="w-full py-3.5 bg-[#B8E639] hover:bg-[#A8DC2C] text-[#111612] text-xs tracking-[0.18em] uppercase font-bold cursor-pointer inline-flex items-center justify-center gap-2 disabled:opacity-60"
             >
               {unlocking && <Loader2 className="w-4 h-4 animate-spin" />}
               {unlocking ? "Verifying PIN..." : "Unlock Dashboard"}
             </button>
+
+            {biometricSupported && (serverHasPasskeys || localPasskeyReady) && (
+              <button
+                type="button"
+                disabled={biometricBusy || unlocking}
+                onClick={handleBiometricUnlock}
+                className="w-full py-3.5 bg-white/8 hover:bg-white/14 border border-[#B8E639]/45 text-white text-xs tracking-[0.14em] uppercase font-bold cursor-pointer inline-flex items-center justify-center gap-2 disabled:opacity-60 transition-colors"
+              >
+                {biometricBusy ? (
+                  <Loader2 className="w-4 h-4 animate-spin text-[#B8E639]" />
+                ) : (
+                  <Fingerprint className="w-4 h-4 text-[#B8E639]" />
+                )}
+                {biometricBusy
+                  ? "Waiting for Biometrics..."
+                  : `Unlock with ${biometricLabel}`}
+              </button>
+            )}
           </form>
+
+          <div className="pt-2 border-t border-white/10 space-y-3">
+            <div className="inline-flex items-center gap-1.5 text-[10px] tracking-[0.12em] uppercase text-white/55">
+              <ShieldCheck className="w-3.5 h-3.5 text-[#B8E639]" />
+              <span>Rate-Limited · Encrypted Session · 15m Auto-Lock</span>
+            </div>
+
+            {!isStandaloneApp && (
+              <div>
+                <button
+                  type="button"
+                  onClick={handleInstallAppClick}
+                  className="px-4 py-2 bg-white/8 hover:bg-white/15 border border-white/15 text-[11px] font-semibold text-white inline-flex items-center gap-1.5 cursor-pointer"
+                >
+                  <Smartphone className="w-3.5 h-3.5 text-[#B8E639]" />
+                  Install Admin Phone App
+                </button>
+              </div>
+            )}
+          </div>
 
           <Link
             href="/"
@@ -1043,6 +1333,81 @@ export default function AdminDashboardPage() {
             ← Return to Storefront
           </Link>
         </div>
+
+        {/* INSTALL APP GUIDE MODAL (ALSO AVAILABLE FROM LOCK SCREEN) */}
+        <AnimatePresence>
+          {installGuideOpen && (
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              onClick={() => setInstallGuideOpen(false)}
+              className="fixed inset-0 z-[120] bg-black/75 backdrop-blur-sm flex items-center justify-center p-4"
+            >
+              <motion.div
+                initial={{ opacity: 0, scale: 0.95 }}
+                animate={{ opacity: 1, scale: 1 }}
+                exit={{ opacity: 0, scale: 0.95 }}
+                onClick={(e) => e.stopPropagation()}
+                className="w-full max-w-md bg-white text-[#111612] border border-[#E5ECE0] border-t-4 border-t-[#B8E639] p-5 space-y-4 text-left shadow-2xl"
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-2">
+                    <Smartphone className="w-5 h-5 text-[#4A730B]" />
+                    <h3 className="font-display text-xl font-semibold">
+                      Install Derby&apos;s Admin App
+                    </h3>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setInstallGuideOpen(false)}
+                    className="p-1 text-[#5A655C] hover:text-[#111612] cursor-pointer"
+                  >
+                    <X className="w-4 h-4" />
+                  </button>
+                </div>
+                <div className="space-y-3 text-xs text-[#5A655C]">
+                  <div className="bg-[#F7FAF2] border border-[#E5ECE0] p-3.5 space-y-2">
+                    <p className="font-bold uppercase tracking-wider text-[10px] text-[#4A730B]">
+                      On iPhone / iPad (Safari)
+                    </p>
+                    <p className="flex items-center flex-wrap gap-1">
+                      1. Tap the <strong>Share</strong> icon{" "}
+                      <span className="inline-flex items-center px-1.5 py-0.5 bg-white border border-[#E5ECE0] text-[#111612]">
+                        <Share className="w-3 h-3" />
+                      </span>{" "}
+                      at the bottom of Safari.
+                    </p>
+                    <p className="flex items-center flex-wrap gap-1">
+                      2. Tap{" "}
+                      <span className="inline-flex items-center gap-1 px-1.5 py-0.5 bg-white border border-[#E5ECE0] font-bold text-[#111612]">
+                        <PlusSquare className="w-3 h-3" /> Add to Home Screen
+                      </span>{" "}
+                      → <strong>Add</strong>.
+                    </p>
+                  </div>
+                  <div className="bg-[#F7FAF2] border border-[#E5ECE0] p-3.5 space-y-1.5">
+                    <p className="font-bold uppercase tracking-wider text-[10px] text-[#4A730B]">
+                      On Android / Desktop (Chrome / Edge)
+                    </p>
+                    <p>
+                      Tap the browser menu (<strong>⋮</strong>) → tap{" "}
+                      <strong>Install app</strong> or{" "}
+                      <strong>Add to Home screen</strong>.
+                    </p>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setInstallGuideOpen(false)}
+                  className="w-full py-2.5 bg-[#111612] text-[#B8E639] text-xs font-bold uppercase tracking-wider cursor-pointer"
+                >
+                  Got It
+                </button>
+              </motion.div>
+            </motion.div>
+          )}
+        </AnimatePresence>
       </div>
     );
   }
@@ -1165,10 +1530,7 @@ export default function AdminDashboardPage() {
           </Link>
           <button
             type="button"
-            onClick={() => {
-              setAuthPin(null);
-              window.sessionStorage.removeItem(PIN_SESSION_KEY);
-            }}
+            onClick={() => lockDashboard()}
             className="w-full px-3.5 py-2 text-left text-xs text-white/60 hover:text-red-400 flex items-center gap-2 cursor-pointer"
           >
             <LogOut className="w-3.5 h-3.5" />
@@ -1208,10 +1570,34 @@ export default function AdminDashboardPage() {
           </div>
 
           <div className="flex items-center gap-2">
+            {!isStandaloneApp && (
+              <button
+                type="button"
+                onClick={handleInstallAppClick}
+                className="px-2.5 sm:px-3 py-1.5 bg-[#F7FAF2] hover:bg-[#ECF7D2] border border-[#E5ECE0] text-[#111612] text-[11px] font-bold inline-flex items-center gap-1.5 cursor-pointer"
+                title="Install Derby's Admin as a phone or desktop app"
+              >
+                <Smartphone className="w-3.5 h-3.5 text-[#4A730B]" />
+                <span className="hidden sm:inline">Install App</span>
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={() => lockDashboard()}
+              className="lg:hidden p-2 bg-[#F7FAF2] border border-[#E5ECE0] text-[#111612] hover:text-red-600 cursor-pointer"
+              title="Lock Dashboard"
+              aria-label="Lock Dashboard"
+            >
+              <Lock className="w-4 h-4" />
+            </button>
             <button
               type="button"
               disabled={refreshing}
-              onClick={() => fetchAdminData(authPin, true)}
+              onClick={() =>
+                sessionToken
+                  ? fetchAdminData(sessionToken, true, "token")
+                  : authPin && fetchAdminData(authPin, true, "pin")
+              }
               className="px-3 py-2 bg-[#F7FAF2] hover:bg-[#ECF7D2] border border-[#E5ECE0] text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-60"
             >
               <RefreshCw
@@ -2269,6 +2655,26 @@ export default function AdminDashboardPage() {
                 </div>
 
                 <div className="flex items-center gap-2">
+            {!isStandaloneApp && (
+              <button
+                type="button"
+                onClick={handleInstallAppClick}
+                className="px-2.5 sm:px-3 py-1.5 bg-[#F7FAF2] hover:bg-[#ECF7D2] border border-[#E5ECE0] text-[#111612] text-[11px] font-bold inline-flex items-center gap-1.5 cursor-pointer"
+                title="Install Derby's Admin as a phone or desktop app"
+              >
+                <Smartphone className="w-3.5 h-3.5 text-[#4A730B]" />
+                <span className="hidden sm:inline">Install App</span>
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={() => lockDashboard()}
+              className="lg:hidden p-2 bg-[#F7FAF2] border border-[#E5ECE0] text-[#111612] hover:text-red-600 cursor-pointer"
+              title="Lock Dashboard"
+              aria-label="Lock Dashboard"
+            >
+              <Lock className="w-4 h-4" />
+            </button>
                   <div className="relative flex-1 sm:w-56">
                     <Search className="w-4 h-4 text-[#5A655C] absolute left-3 top-1/2 -translate-y-1/2" />
                     <input
@@ -2798,8 +3204,125 @@ export default function AdminDashboardPage() {
                   </div>
                 </div>
 
-                {/* Right Column: Showroom Defaults + Promo Codes + Save */}
+                {/* Right Column: Security & App + Showroom Defaults + Promo Codes + Save */}
                 <div className="lg:col-span-5 space-y-6">
+                  {/* BIOMETRIC SECURITY & INSTALLABLE ADMIN APP CARD */}
+                  <div className="bg-white border border-[#E5ECE0] border-t-4 border-t-[#111612] p-6 space-y-4">
+                    <div className="flex items-center justify-between gap-2">
+                      <h2 className="text-[11px] font-bold uppercase tracking-[0.18em] text-[#4A730B] inline-flex items-center gap-1.5">
+                        <ShieldCheck className="w-4 h-4" />
+                        Admin Security &amp; Phone App
+                      </h2>
+                      <span className="px-2 py-0.5 bg-[#ECF7D2] text-[#4A730B] text-[9.5px] font-bold uppercase">
+                        15m Auto-Lock
+                      </span>
+                    </div>
+
+                    {settings.adminPin === "2026" && (
+                      <div className="p-3 bg-amber-50 border border-amber-200 text-xs text-amber-900 flex items-start gap-2">
+                        <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
+                        <span>
+                          You are still using the default PIN (<strong>2026</strong>).
+                          Change it on the left to a private 4–8 digit PIN and save.
+                        </span>
+                      </div>
+                    )}
+
+                    {/* Fingerprint / Face ID / Windows Hello */}
+                    <div className="p-3.5 bg-[#F7FAF2] border border-[#E5ECE0] space-y-2.5">
+                      <div className="flex items-start justify-between gap-2">
+                        <div>
+                          <p className="text-xs font-bold text-[#111612] flex items-center gap-1.5">
+                            <Fingerprint className="w-4 h-4 text-[#4A730B]" />
+                            {biometricLabel}
+                          </p>
+                          <p className="text-[11px] text-[#5A655C] mt-0.5">
+                            Unlock Derby&apos;s Admin in 1 tap using your phone or laptop biometrics (hardware-verified).
+                          </p>
+                        </div>
+                      </div>
+                      <button
+                        type="button"
+                        disabled={!biometricSupported || biometricBusy}
+                        onClick={handleEnableBiometrics}
+                        className="w-full py-2.5 px-4 bg-[#111612] hover:bg-[#1E2720] disabled:opacity-50 text-[#B8E639] text-xs font-bold uppercase tracking-wider inline-flex items-center justify-center gap-2 cursor-pointer"
+                      >
+                        {biometricBusy ? (
+                          <Loader2 className="w-4 h-4 animate-spin" />
+                        ) : (
+                          <Fingerprint className="w-4 h-4" />
+                        )}
+                        {biometricBusy
+                          ? "Waiting for Device..."
+                          : localPasskeyReady
+                          ? `Re-Register ${biometricLabel}`
+                          : `Turn On ${biometricLabel}`}
+                      </button>
+
+                      {passkeys.length > 0 && (
+                        <div className="pt-2 border-t border-[#E5ECE0] space-y-1.5">
+                          <p className="text-[10px] font-bold uppercase tracking-wider text-[#5A655C]">
+                            Trusted Biometric Devices ({passkeys.length})
+                          </p>
+                          {passkeys.map((pk) => (
+                            <div
+                              key={pk.credentialId}
+                              className="flex items-center justify-between gap-2 bg-white border border-[#E5ECE0] px-3 py-2 text-xs"
+                            >
+                              <div className="min-w-0">
+                                <p className="font-semibold text-[#111612] truncate">
+                                  {pk.deviceLabel}
+                                </p>
+                                <p className="text-[10px] text-[#5A655C]">
+                                  {pk.lastUsedAt
+                                    ? `Last used ${new Date(pk.lastUsedAt).toLocaleDateString()}`
+                                    : `Added ${new Date(pk.createdAt).toLocaleDateString()}`}
+                                </p>
+                              </div>
+                              <button
+                                type="button"
+                                onClick={() => handleRevokePasskey(pk)}
+                                className="px-2 py-1 text-[10px] font-bold uppercase text-red-600 hover:bg-red-50 border border-red-200 cursor-pointer shrink-0"
+                              >
+                                Revoke
+                              </button>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+
+                    {/* Install Standalone Phone / Desktop PWA App */}
+                    <div className="p-3.5 bg-[#F7FAF2] border border-[#E5ECE0] flex items-center justify-between gap-3">
+                      <div className="min-w-0">
+                        <p className="text-xs font-bold text-[#111612] flex items-center gap-1.5">
+                          <Smartphone className="w-4 h-4 text-[#4A730B]" />
+                          Install Owner App (PWA)
+                        </p>
+                        <p className="text-[11px] text-[#5A655C] mt-0.5">
+                          {isStandaloneApp
+                            ? "Running as your installed standalone app."
+                            : isIosDevice
+                            ? "Tap Share → Add to Home Screen in Safari."
+                            : "Install Derby's Admin directly on your phone or PC."}
+                        </p>
+                      </div>
+                      {isStandaloneApp ? (
+                        <span className="px-3 py-1.5 bg-[#B8E639] text-[#111612] text-[10px] font-bold uppercase shrink-0">
+                          Installed ✓
+                        </span>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={handleInstallAppClick}
+                          className="px-3.5 py-2 bg-[#B8E639] hover:bg-[#A8DC2C] text-[#111612] text-[11px] font-bold uppercase tracking-wider cursor-pointer shrink-0"
+                        >
+                          Install App
+                        </button>
+                      )}
+                    </div>
+                  </div>
+
                   <div className="bg-white border border-[#E5ECE0] p-6 space-y-4">
                     <h2 className="text-[11px] font-bold uppercase tracking-[0.18em] text-[#4A730B]">
                       Hero Showroom Controls
@@ -3836,6 +4359,26 @@ export default function AdminDashboardPage() {
                               </span>
                             </div>
                             <div className="flex items-center gap-2">
+            {!isStandaloneApp && (
+              <button
+                type="button"
+                onClick={handleInstallAppClick}
+                className="px-2.5 sm:px-3 py-1.5 bg-[#F7FAF2] hover:bg-[#ECF7D2] border border-[#E5ECE0] text-[#111612] text-[11px] font-bold inline-flex items-center gap-1.5 cursor-pointer"
+                title="Install Derby's Admin as a phone or desktop app"
+              >
+                <Smartphone className="w-3.5 h-3.5 text-[#4A730B]" />
+                <span className="hidden sm:inline">Install App</span>
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={() => lockDashboard()}
+              className="lg:hidden p-2 bg-[#F7FAF2] border border-[#E5ECE0] text-[#111612] hover:text-red-600 cursor-pointer"
+              title="Lock Dashboard"
+              aria-label="Lock Dashboard"
+            >
+              <Lock className="w-4 h-4" />
+            </button>
                               <span className="text-xs font-bold text-[#111612]">
                                 {formatGHS(ord.total)}
                               </span>
@@ -3886,6 +4429,81 @@ export default function AdminDashboardPage() {
             </motion.div>
           );
         })()}
+      </AnimatePresence>
+
+      {/* INSTALL ADMIN APP GUIDE MODAL */}
+      <AnimatePresence>
+        {installGuideOpen && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            onClick={() => setInstallGuideOpen(false)}
+            className="fixed inset-0 z-[120] bg-[#0B0F0C]/75 backdrop-blur-sm flex items-center justify-center p-4"
+          >
+            <motion.div
+              initial={{ opacity: 0, scale: 0.95 }}
+              animate={{ opacity: 1, scale: 1 }}
+              exit={{ opacity: 0, scale: 0.95 }}
+              onClick={(e) => e.stopPropagation()}
+              className="w-full max-w-md bg-white text-[#111612] border border-[#E5ECE0] border-t-4 border-t-[#B8E639] p-5 space-y-4 shadow-2xl"
+            >
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <Smartphone className="w-5 h-5 text-[#4A730B]" />
+                  <h3 className="font-display text-xl font-semibold">
+                    Install Derby&apos;s Admin App
+                  </h3>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setInstallGuideOpen(false)}
+                  className="p-1 text-[#5A655C] hover:text-[#111612] cursor-pointer"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+              <div className="space-y-3 text-xs text-[#5A655C]">
+                <div className="bg-[#F7FAF2] border border-[#E5ECE0] p-3.5 space-y-2">
+                  <p className="font-bold uppercase tracking-wider text-[10px] text-[#4A730B]">
+                    On iPhone / iPad (Safari)
+                  </p>
+                  <p className="flex items-center flex-wrap gap-1">
+                    1. Tap the <strong>Share</strong> icon{" "}
+                    <span className="inline-flex items-center px-1.5 py-0.5 bg-white border border-[#E5ECE0] text-[#111612]">
+                      <Share className="w-3 h-3" />
+                    </span>{" "}
+                    at the bottom of Safari.
+                  </p>
+                  <p className="flex items-center flex-wrap gap-1">
+                    2. Scroll down and tap{" "}
+                    <span className="inline-flex items-center gap-1 px-1.5 py-0.5 bg-white border border-[#E5ECE0] font-bold text-[#111612]">
+                      <PlusSquare className="w-3 h-3" /> Add to Home Screen
+                    </span>{" "}
+                    → <strong>Add</strong>.
+                  </p>
+                </div>
+                <div className="bg-[#F7FAF2] border border-[#E5ECE0] p-3.5 space-y-1.5">
+                  <p className="font-bold uppercase tracking-wider text-[10px] text-[#4A730B]">
+                    On Android / Desktop (Chrome / Edge)
+                  </p>
+                  <p>
+                    Tap the browser menu (<strong>⋮</strong>) → tap{" "}
+                    <strong>Install app</strong> or{" "}
+                    <strong>Add to Home screen</strong>.
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setInstallGuideOpen(false)}
+                className="w-full py-2.5 bg-[#111612] text-[#B8E639] text-xs font-bold uppercase tracking-wider cursor-pointer"
+              >
+                Got It
+              </button>
+            </motion.div>
+          </motion.div>
+        )}
       </AnimatePresence>
 
       {/* CUSTOM ANIMATED DELETE CONFIRMATION MODAL */}
