@@ -69,19 +69,19 @@ const LOOKBOOK_COLLECTIONS: {
 
 const DELIVERY_ZONES = [
   {
-    zone: "Kumasi & Ashanti Region",
-    eta: "Local Dispatch",
-    method: "Rider dispatch or pickup at Kumasi, Abuakwa",
-  },
-  {
-    zone: "Accra · Takoradi · Cape Coast · Koforidua",
-    eta: "Express Intercity",
-    method: "VIP / Express parcel station dispatch",
-  },
-  {
     zone: "All 16 Regions Nationwide",
-    eta: "Regional Courier",
-    method: "Tracked nationwide parcel delivery",
+    eta: "Nationwide",
+    method: "Doorstep rider & tracked parcel dispatch across Ghana",
+  },
+  {
+    zone: "Express Intercity Parcel",
+    eta: "Express Parcel",
+    method: "Fast VIP & courier station dispatch anywhere in Ghana",
+  },
+  {
+    zone: "Direct Showroom Pickup",
+    eta: "Pickup Available",
+    method: "Collect your order directly when confirmed on WhatsApp",
   },
 ];
 
