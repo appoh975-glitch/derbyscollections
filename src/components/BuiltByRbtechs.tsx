@@ -10,7 +10,7 @@ const RBTECHS = {
   phoneDisplay: "024 525 9221",
   phoneTel: "+233245259221",
   whatsappDigits: "233245259221",
-  email: "josephmarfo1998@gmail.com",
+  email: "support@rbtechs.online",
 };
 
 export function BuiltByRbtechs({
