@@ -23,6 +23,10 @@ import {
   GHANA_REGIONS,
 } from "@/lib/ghana";
 import { Order, PaymentMethod } from "@/types/store";
+import {
+  trackPixelInitiateCheckout,
+  trackPixelOrderCompleted,
+} from "@/lib/metaPixel";
 
 const CHECKOUT_PROFILE_KEY = "derbys_customer_profile_v1";
 
@@ -104,6 +108,20 @@ export default function CheckoutPage() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [confirmedOrder, setConfirmedOrder] = useState<Order | null>(null);
+
+  useEffect(() => {
+    if (cart.length > 0) {
+      trackPixelInitiateCheckout(cart, bagSummary.subtotal);
+    }
+    // Fire once when opening checkout with items
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  useEffect(() => {
+    if (confirmedOrder) {
+      trackPixelOrderCompleted(confirmedOrder);
+    }
+  }, [confirmedOrder]);
 
   const baseDeliveryFee = getDeliveryFee(
     region,

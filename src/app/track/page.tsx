@@ -14,6 +14,7 @@ import {
 import { BrandLoader } from "@/components/BrandLoader";
 import { formatGHS } from "@/lib/ghana";
 import { Order, OrderStatus } from "@/types/store";
+import { trackPixelOrderCompleted } from "@/lib/metaPixel";
 
 const STEPS: { key: OrderStatus; label: string; icon: React.ReactNode }[] = [
   { key: "pending", label: "Received", icon: <Clock className="w-4 h-4" /> },
@@ -61,6 +62,7 @@ function TrackContent() {
             setVerifyBanner(`Payment confirmed for ${data.order.id}!`);
             setOrders([data.order]);
             setSearched(true);
+            trackPixelOrderCompleted(data.order);
           } else {
             performLookup(paystackRef);
           }

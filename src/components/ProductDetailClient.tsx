@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { motion } from "framer-motion";
@@ -23,6 +23,7 @@ import {
   formatGHS,
 } from "@/lib/ghana";
 import { ALL_SIZES, Product, SizeCode } from "@/types/store";
+import { trackPixelViewContent } from "@/lib/metaPixel";
 
 export function ProductDetailClient({
   product,
@@ -42,6 +43,10 @@ export function ProductDetailClient({
 
   const stock = product.stock[selectedSize] ?? 0;
   const isSaved = wishlist.includes(product.id);
+
+  useEffect(() => {
+    trackPixelViewContent(product);
+  }, [product]);
 
   const waUrl = buildWhatsAppLink(
     settings.whatsappNumber,

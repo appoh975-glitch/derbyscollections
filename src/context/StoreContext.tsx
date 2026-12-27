@@ -11,6 +11,10 @@ import React, {
 import { DEFAULT_SETTINGS, INITIAL_PRODUCTS } from "@/lib/catalog";
 import { calculateBagPricing } from "@/lib/ghana";
 import { CartItem, Product, SizeCode, StoreSettings } from "@/types/store";
+import {
+  trackPixelAddToCart,
+  trackPixelViewContent,
+} from "@/lib/metaPixel";
 
 interface StoreContextValue {
   products: Product[];
@@ -76,6 +80,12 @@ export function StoreProvider({
   const [quickViewProduct, setQuickViewProduct] = useState<Product | null>(
     null
   );
+
+  useEffect(() => {
+    if (quickViewProduct) {
+      trackPixelViewContent(quickViewProduct);
+    }
+  }, [quickViewProduct]);
   const [pricingMode, setPricingMode] = useState<"retail" | "wholesale">(
     "retail"
   );
@@ -147,6 +157,7 @@ export function StoreProvider({
 
   const addToBag = useCallback(
     (product: Product, size: SizeCode, quantity = 1, openDrawer = true) => {
+      trackPixelAddToCart(product, quantity);
       setCart((prev) => {
         const idx = prev.findIndex(
           (item) => item.productId === product.id && item.size === size
