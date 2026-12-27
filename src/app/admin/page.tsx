@@ -621,6 +621,8 @@ export default function AdminDashboardPage() {
         peacock: "Peacock Crest",
         geometric: "Abstract Geometric",
         patchwork: "Diamond Patchwork",
+        resort: "Resort & Prints",
+        minimal: "Tailored Minimal",
       };
       const finalProduct: Product = {
         ...editingProduct,
@@ -3565,6 +3567,8 @@ export default function AdminDashboardPage() {
                   <option value="peacock">Peacock Crest</option>
                   <option value="geometric">Abstract Geometric</option>
                   <option value="patchwork">Diamond Patchwork</option>
+                  <option value="resort">Resort &amp; Prints</option>
+                  <option value="minimal">Tailored Minimal</option>
                 </select>
               </div>
               <div className="grid grid-cols-3 gap-2">

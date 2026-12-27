@@ -6,7 +6,9 @@ export type CollectionSlug =
   | "portrait"
   | "peacock"
   | "geometric"
-  | "patchwork";
+  | "patchwork"
+  | "resort"
+  | "minimal";
 
 export interface Product {
   id: string;

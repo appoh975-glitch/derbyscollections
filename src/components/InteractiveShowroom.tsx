@@ -523,7 +523,8 @@ export function InteractiveShowroom() {
               transition={{ type: "spring", stiffness: 260, damping: 28 }}
               className="relative w-full h-full flex items-end justify-center"
             >
-              {viewMode === "model" ? (
+              {viewMode === "model" &&
+              currentProduct.modelImage !== currentProduct.rackImage ? (
                 <div className="relative w-full h-full">
                   <Image
                     src={currentProduct.modelImage}

@@ -54,16 +54,30 @@ const LOOKBOOK_COLLECTIONS: {
   {
     slug: "geometric",
     title: "Abstract Geometric",
-    subtitle: "Painterly color-block panels with matching cuff trim",
-    countLabel: "5 Colorways",
+    subtitle: "Painterly color-block & architectural line-art sets",
+    countLabel: "8 Colorways",
     image: "/images/products/geometric-camel.jpg",
   },
   {
     slug: "patchwork",
     title: "Diamond Patchwork",
     subtitle: "Fringed fabric appliqués on side-snap relaxed sets",
-    countLabel: "2 Colorways",
+    countLabel: "3 Colorways",
     image: "/images/products/patchwork-black.jpg",
+  },
+  {
+    slug: "resort",
+    title: "Resort & Prints",
+    subtitle: "Brush camo, winged splatter & golden pagoda statements",
+    countLabel: "4 Colorways",
+    image: "/images/products/pagoda-black.jpg",
+  },
+  {
+    slug: "minimal",
+    title: "Tailored Minimal",
+    subtitle: "Quiet-luxury utility pockets, ribbed & black crochet sets",
+    countLabel: "4 Colorways",
+    image: "/images/products/crochet-black.jpg",
   },
 ];
 

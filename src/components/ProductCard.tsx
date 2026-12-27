@@ -53,18 +53,24 @@ export function ProductCard({
             fill
             sizes="(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 25vw"
             className={`object-cover transition-all duration-500 ${
-              hovered ? "opacity-0 scale-[1.03]" : "opacity-100 scale-100"
+              hovered && product.modelImage !== product.rackImage
+                ? "opacity-0 scale-[1.03]"
+                : hovered
+                ? "opacity-100 scale-[1.04]"
+                : "opacity-100 scale-100"
             }`}
           />
-          <Image
-            src={product.modelImage}
-            alt={`${product.name} on model`}
-            fill
-            sizes="(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 25vw"
-            className={`object-contain object-bottom pt-3 bg-[#F7FAF2] transition-all duration-500 ${
-              hovered ? "opacity-100 scale-100" : "opacity-0 scale-98"
-            }`}
-          />
+          {product.modelImage !== product.rackImage && (
+            <Image
+              src={product.modelImage}
+              alt={`${product.name} on model`}
+              fill
+              sizes="(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 25vw"
+              className={`object-contain object-bottom pt-3 bg-[#F7FAF2] transition-all duration-500 ${
+                hovered ? "opacity-100 scale-100" : "opacity-0 scale-98"
+              }`}
+            />
+          )}
         </Link>
 
         {totalStock === 0 && (
