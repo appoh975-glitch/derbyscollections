@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import {
@@ -24,6 +24,8 @@ import {
 } from "@/lib/ghana";
 import { Order, PaymentMethod } from "@/types/store";
 
+const CHECKOUT_PROFILE_KEY = "derbys_customer_profile_v1";
+
 export default function CheckoutPage() {
   const { cart, settings, bagSummary, clearBag } = useStore();
   const [customerName, setCustomerName] = useState("");
@@ -37,6 +39,64 @@ export default function CheckoutPage() {
   const [landmark, setLandmark] = useState("");
   const [digitalAddress, setDigitalAddress] = useState("");
   const [notes, setNotes] = useState("");
+  const [profileHydrated, setProfileHydrated] = useState(false);
+
+  // Restore saved customer phone & delivery location on repeat visits
+  useEffect(() => {
+    try {
+      const raw = window.localStorage.getItem(CHECKOUT_PROFILE_KEY);
+      if (raw) {
+        const saved = JSON.parse(raw);
+        if (saved?.customerName) setCustomerName(String(saved.customerName));
+        if (saved?.customerPhone) setCustomerPhone(String(saved.customerPhone));
+        if (saved?.customerEmail) setCustomerEmail(String(saved.customerEmail));
+        if (saved?.deliveryType === "pickup" || saved?.deliveryType === "delivery") {
+          setDeliveryType(saved.deliveryType);
+        }
+        if (saved?.region) setRegion(String(saved.region));
+        if (saved?.city) setCity(String(saved.city));
+        if (saved?.landmark) setLandmark(String(saved.landmark));
+        if (saved?.digitalAddress) setDigitalAddress(String(saved.digitalAddress));
+      }
+    } catch {
+      // Ignore storage errors
+    } finally {
+      setProfileHydrated(true);
+    }
+  }, []);
+
+  // Persist customer phone & delivery details locally for 1-tap repeat checkout
+  useEffect(() => {
+    if (!profileHydrated) return;
+    try {
+      if (!customerName && !customerPhone && !landmark && !customerEmail) return;
+      window.localStorage.setItem(
+        CHECKOUT_PROFILE_KEY,
+        JSON.stringify({
+          customerName,
+          customerPhone,
+          customerEmail,
+          deliveryType,
+          region,
+          city,
+          landmark,
+          digitalAddress,
+        })
+      );
+    } catch {
+      // Ignore storage quota errors
+    }
+  }, [
+    profileHydrated,
+    customerName,
+    customerPhone,
+    customerEmail,
+    deliveryType,
+    region,
+    city,
+    landmark,
+    digitalAddress,
+  ]);
   const [paymentMethod, setPaymentMethod] =
     useState<PaymentMethod>("paystack_momo");
   const [promoInput, setPromoInput] = useState("");

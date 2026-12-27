@@ -3,6 +3,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
+import { motion, AnimatePresence } from "framer-motion";
 import {
   AlertTriangle,
   BarChart3,
@@ -18,6 +19,8 @@ import {
   Loader2,
   Lock,
   LogOut,
+  MapPin,
+  MessageCircle,
   Package,
   Phone,
   Plus,
@@ -32,6 +35,7 @@ import {
 } from "lucide-react";
 import { useStore } from "@/context/StoreContext";
 import { BrandLoader } from "@/components/BrandLoader";
+import { DeleteConfirmModal } from "@/components/DeleteConfirmModal";
 import {
   buildCustomerStatusWhatsApp,
   buildOrderWhatsAppMessage,
@@ -58,6 +62,31 @@ type AdminTab =
   | "catalog"
   | "wholesale"
   | "settings";
+
+interface CustomerSummary {
+  key: string;
+  name: string;
+  phone: string;
+  email: string;
+  city: string;
+  landmark: string;
+  ordersCount: number;
+  setsBought: number;
+  totalSpent: number;
+  isWholesale: boolean;
+  lastOrderAt: string;
+  orderIds: string[];
+  orderHistory: Order[];
+}
+
+interface ConfirmDialogConfig {
+  eyebrow: string;
+  title: string;
+  highlight: string;
+  description: string;
+  confirmLabel: string;
+  onConfirm: () => Promise<void>;
+}
 
 const STATUS_LIST: OrderStatus[] = [
   "pending",
@@ -147,6 +176,16 @@ export default function AdminDashboardPage() {
   const [orderSearch, setOrderSearch] = useState("");
   const [catalogSearch, setCatalogSearch] = useState("");
   const [customerSearch, setCustomerSearch] = useState("");
+  const [selectedOrder, setSelectedOrder] = useState<Order | null>(null);
+  const [selectedCustomer, setSelectedCustomer] =
+    useState<CustomerSummary | null>(null);
+  const [selectedOrderIds, setSelectedOrderIds] = useState<string[]>([]);
+  const [selectedCustomerKeys, setSelectedCustomerKeys] = useState<string[]>(
+    []
+  );
+  const [confirmDialog, setConfirmDialog] =
+    useState<ConfirmDialogConfig | null>(null);
+  const [confirmBusy, setConfirmBusy] = useState(false);
 
   // Bulk Price Editor
   const [bulkRetail, setBulkRetail] = useState(270);
@@ -460,9 +499,169 @@ export default function AdminDashboardPage() {
     setOrders((prev) =>
       prev.map((o) => (o.id === orderId ? { ...o, ...patch } : o))
     );
+    setSelectedOrder((prev) =>
+      prev && prev.id === orderId ? { ...prev, ...patch } : prev
+    );
     const ok = await adminPost({ action: "update_order", orderId, patch });
     setBusy(key, false);
     if (ok) showToast(`Order ${orderId} updated.`);
+  };
+
+  const resolveOrderItemImage = useCallback(
+    (item: Order["items"][number]) => {
+      if (item.image) return item.image;
+      const match = products.find(
+        (p) =>
+          p.id === item.productId ||
+          p.slug === item.slug ||
+          p.name.toLowerCase() === item.name.toLowerCase()
+      );
+      return match?.modelImage || match?.rackImage || "";
+    },
+    [products]
+  );
+
+  const runConfirmAction = async () => {
+    if (!confirmDialog) return;
+    setConfirmBusy(true);
+    try {
+      await confirmDialog.onConfirm();
+      setConfirmDialog(null);
+    } finally {
+      setConfirmBusy(false);
+    }
+  };
+
+  const requestDeleteOrder = (order: Order) => {
+    setConfirmDialog({
+      eyebrow: "Delete Order",
+      title: `Delete order ${order.id}?`,
+      highlight: `${order.id} · ${order.customerName} · ${formatGHS(order.total)}`,
+      description:
+        "This permanently removes the order from your dashboard and sales totals. This cannot be undone.",
+      confirmLabel: `Delete ${order.id}`,
+      onConfirm: async () => {
+        setBusy(`order-${order.id}`, true);
+        const ok = await adminPost({
+          action: "delete_order",
+          orderId: order.id,
+        });
+        setBusy(`order-${order.id}`, false);
+        if (ok) {
+          setOrders((prev) => prev.filter((o) => o.id !== order.id));
+          setSelectedOrderIds((prev) => prev.filter((id) => id !== order.id));
+          setSelectedOrder((prev) =>
+            prev && prev.id === order.id ? null : prev
+          );
+          showToast(`Order ${order.id} deleted.`);
+        }
+      },
+    });
+  };
+
+  const requestBulkDeleteOrders = () => {
+    const visibleIds = new Set(filteredOrders.map((o) => o.id));
+    const targetOrders = orders.filter(
+      (o) => visibleIds.has(o.id) && selectedOrderIds.includes(o.id)
+    );
+    if (targetOrders.length === 0) return;
+    const combinedTotal = targetOrders.reduce((sum, o) => sum + o.total, 0);
+    setConfirmDialog({
+      eyebrow: "Bulk Delete Orders",
+      title: `Delete ${targetOrders.length} selected order${targetOrders.length === 1 ? "" : "s"}?`,
+      highlight: `${targetOrders.length} order${targetOrders.length === 1 ? "" : "s"} · Combined total ${formatGHS(combinedTotal)}`,
+      description:
+        "All selected orders will be permanently removed from your store database. This cannot be undone.",
+      confirmLabel: `Delete ${targetOrders.length} Order${targetOrders.length === 1 ? "" : "s"}`,
+      onConfirm: async () => {
+        const deletedIds: string[] = [];
+        for (const o of targetOrders) {
+          const ok = await adminPost({
+            action: "delete_order",
+            orderId: o.id,
+          });
+          if (ok) deletedIds.push(o.id);
+        }
+        if (deletedIds.length > 0) {
+          const delSet = new Set(deletedIds);
+          setOrders((prev) => prev.filter((o) => !delSet.has(o.id)));
+          setSelectedOrderIds((prev) => prev.filter((id) => !delSet.has(id)));
+          setSelectedOrder((prev) => (prev && delSet.has(prev.id) ? null : prev));
+          showToast(
+            `Deleted ${deletedIds.length} order${deletedIds.length === 1 ? "" : "s"}.`
+          );
+        }
+      },
+    });
+  };
+
+  const requestDeleteCustomer = (customer: CustomerSummary) => {
+    setConfirmDialog({
+      eyebrow: "Delete Customer",
+      title: `Delete ${customer.name}?`,
+      highlight: `${customer.name} · ${customer.phone} · ${customer.orderIds.length} order${customer.orderIds.length === 1 ? "" : "s"} (${formatGHS(customer.totalSpent)})`,
+      description:
+        "Because customer profiles come from their orders, deleting this customer permanently removes them and all their linked orders. This cannot be undone.",
+      confirmLabel: `Delete Customer & ${customer.orderIds.length} Order${customer.orderIds.length === 1 ? "" : "s"}`,
+      onConfirm: async () => {
+        const deletedIds: string[] = [];
+        for (const orderId of customer.orderIds) {
+          const ok = await adminPost({ action: "delete_order", orderId });
+          if (ok) deletedIds.push(orderId);
+        }
+        if (deletedIds.length > 0) {
+          const delSet = new Set(deletedIds);
+          setOrders((prev) => prev.filter((o) => !delSet.has(o.id)));
+          setSelectedOrderIds((prev) => prev.filter((id) => !delSet.has(id)));
+          setSelectedCustomerKeys((prev) =>
+            prev.filter((k) => k !== customer.key)
+          );
+          setSelectedCustomer((prev) =>
+            prev && prev.key === customer.key ? null : prev
+          );
+          setSelectedOrder((prev) => (prev && delSet.has(prev.id) ? null : prev));
+          showToast(
+            `Deleted ${customer.name} and ${deletedIds.length} linked order${deletedIds.length === 1 ? "" : "s"}.`
+          );
+        }
+      },
+    });
+  };
+
+  const requestBulkDeleteCustomers = () => {
+    const targets = customers.filter((c) => selectedCustomerKeys.includes(c.key));
+    if (targets.length === 0) return;
+    const allOrderIds = Array.from(new Set(targets.flatMap((c) => c.orderIds)));
+    setConfirmDialog({
+      eyebrow: "Bulk Delete Customers",
+      title: `Delete ${targets.length} selected customer${targets.length === 1 ? "" : "s"}?`,
+      highlight: `${targets.length} customer${targets.length === 1 ? "" : "s"} · ${allOrderIds.length} linked order${allOrderIds.length === 1 ? "" : "s"}`,
+      description:
+        "All selected customers and their linked orders will be permanently removed from your database. This cannot be undone.",
+      confirmLabel: `Delete Customers & ${allOrderIds.length} Orders`,
+      onConfirm: async () => {
+        const deletedIds: string[] = [];
+        for (const orderId of allOrderIds) {
+          const ok = await adminPost({ action: "delete_order", orderId });
+          if (ok) deletedIds.push(orderId);
+        }
+        if (deletedIds.length > 0) {
+          const delSet = new Set(deletedIds);
+          const removedKeys = new Set(targets.map((c) => c.key));
+          setOrders((prev) => prev.filter((o) => !delSet.has(o.id)));
+          setSelectedOrderIds((prev) => prev.filter((id) => !delSet.has(id)));
+          setSelectedCustomerKeys((prev) =>
+            prev.filter((k) => !removedKeys.has(k))
+          );
+          setSelectedCustomer((prev) =>
+            prev && removedKeys.has(prev.key) ? null : prev
+          );
+          showToast(
+            `Deleted ${targets.length} customer${targets.length === 1 ? "" : "s"} and ${deletedIds.length} order${deletedIds.length === 1 ? "" : "s"}.`
+          );
+        }
+      },
+    });
   };
 
   const handleCreateManualOrder = async (e: React.FormEvent) => {
@@ -697,29 +896,23 @@ export default function AdminDashboardPage() {
 
   // Customer Directory Aggregation
   const customers = useMemo(() => {
-    const map = new Map<
-      string,
-      {
-        key: string;
-        name: string;
-        phone: string;
-        city: string;
-        ordersCount: number;
-        setsBought: number;
-        totalSpent: number;
-        isWholesale: boolean;
-        lastOrderAt: string;
-      }
-    >();
+    const map = new Map<string, CustomerSummary>();
 
     for (const o of orders) {
-      if (o.status === "cancelled") continue;
-      const digits = o.customerPhone.replace(/[^\d]/g, "").slice(-9) || o.customerName;
+      const digits =
+        o.customerPhone.replace(/[^\d]/g, "").slice(-9) || o.customerName;
       const cur = map.get(digits);
+      const isActiveOrder = o.status !== "cancelled";
       if (cur) {
         cur.ordersCount += 1;
-        cur.setsBought += o.totalSets;
-        cur.totalSpent += o.total;
+        cur.orderIds.push(o.id);
+        cur.orderHistory.push(o);
+        if (isActiveOrder) {
+          cur.setsBought += o.totalSets;
+          cur.totalSpent += o.total;
+        }
+        if (!cur.email && o.customerEmail) cur.email = o.customerEmail;
+        if (!cur.landmark && o.landmark) cur.landmark = o.landmark;
         if (o.pricingTier === "wholesale") cur.isWholesale = true;
         if (o.createdAt > cur.lastOrderAt) cur.lastOrderAt = o.createdAt;
       } else {
@@ -727,12 +920,16 @@ export default function AdminDashboardPage() {
           key: digits,
           name: o.customerName,
           phone: o.customerPhone,
+          email: o.customerEmail || "",
           city: `${o.city}, ${o.region}`,
+          landmark: o.landmark || "",
           ordersCount: 1,
-          setsBought: o.totalSets,
-          totalSpent: o.total,
+          setsBought: isActiveOrder ? o.totalSets : 0,
+          totalSpent: isActiveOrder ? o.total : 0,
           isWholesale: o.pricingTier === "wholesale",
           lastOrderAt: o.createdAt,
+          orderIds: [o.id],
+          orderHistory: [o],
         });
       }
     }
@@ -742,7 +939,9 @@ export default function AdminDashboardPage() {
       .filter((c) =>
         !q
           ? true
-          : `${c.name} ${c.phone} ${c.city}`.toLowerCase().includes(q)
+          : `${c.name} ${c.phone} ${c.city} ${c.landmark}`
+              .toLowerCase()
+              .includes(q)
       )
       .sort((a, b) => b.totalSpent - a.totalSpent);
   }, [orders, customerSearch]);
@@ -1391,8 +1590,50 @@ export default function AdminDashboardPage() {
                   ))}
                 </div>
 
-                <div className="flex items-center gap-2">
-                  <div className="relative flex-1 sm:w-64">
+                <div className="flex flex-wrap items-center gap-2">
+                  {filteredOrders.length > 0 && (() => {
+                    const visibleIds = filteredOrders.map((o) => o.id);
+                    const selectedVisibleCount = visibleIds.filter((id) =>
+                      selectedOrderIds.includes(id)
+                    ).length;
+                    const allSelected =
+                      visibleIds.length > 0 &&
+                      selectedVisibleCount === visibleIds.length;
+                    return (
+                      <>
+                        <label className="inline-flex items-center gap-1.5 px-2.5 py-2 bg-white border border-[#E5ECE0] text-xs font-semibold text-[#111612] cursor-pointer select-none">
+                          <input
+                            type="checkbox"
+                            checked={allSelected}
+                            onChange={() => {
+                              if (allSelected) {
+                                setSelectedOrderIds((prev) =>
+                                  prev.filter((id) => !visibleIds.includes(id))
+                                );
+                              } else {
+                                setSelectedOrderIds((prev) =>
+                                  Array.from(new Set([...prev, ...visibleIds]))
+                                );
+                              }
+                            }}
+                            className="w-3.5 h-3.5 accent-red-600 cursor-pointer"
+                          />
+                          <span>{allSelected ? "Clear All" : "Select All"}</span>
+                        </label>
+                        {selectedVisibleCount > 0 && (
+                          <button
+                            type="button"
+                            onClick={requestBulkDeleteOrders}
+                            className="px-3 py-2 bg-red-600 hover:bg-red-700 text-white text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                            Delete ({selectedVisibleCount})
+                          </button>
+                        )}
+                      </>
+                    );
+                  })()}
+                  <div className="relative flex-1 sm:w-56">
                     <Search className="w-4 h-4 text-[#5A655C] absolute left-3 top-1/2 -translate-y-1/2" />
                     <input
                       value={orderSearch}
@@ -1430,70 +1671,92 @@ export default function AdminDashboardPage() {
                 <div className="grid grid-cols-1 xl:grid-cols-2 gap-4">
                   {filteredOrders.map((order) => {
                     const isBusy = busyMap[`order-${order.id}`];
+                    const isSelected = selectedOrderIds.includes(order.id);
                     return (
                       <div
                         key={order.id}
-                        className={`bg-white border border-[#E5ECE0] p-5 space-y-4 transition-opacity ${
-                          isBusy ? "opacity-65" : ""
-                        }`}
+                        className={`bg-white border p-5 space-y-4 transition-all ${
+                          isSelected
+                            ? "border-red-400 bg-red-50/20"
+                            : "border-[#E5ECE0]"
+                        } ${isBusy ? "opacity-65" : ""}`}
                       >
                         <div className="flex items-start justify-between gap-3">
-                          <div>
-                            <div className="flex flex-wrap items-center gap-2">
-                              <span className="font-bold text-base text-[#111612] inline-flex items-center gap-1.5">
-                                {order.id}
-                                {isBusy && (
-                                  <Loader2 className="w-3.5 h-3.5 animate-spin text-[#4A730B]" />
-                                )}
-                              </span>
-                              <span
-                                className={`px-2 py-0.5 text-[10px] font-bold uppercase ${
-                                  order.pricingTier === "wholesale"
-                                    ? "bg-[#B8E639] text-[#111612]"
-                                    : "bg-[#F7FAF2] text-[#111612] border border-[#E5ECE0]"
-                                }`}
-                              >
-                                {order.pricingTier}
-                              </span>
-                              <button
-                                type="button"
-                                disabled={isBusy}
-                                onClick={() =>
-                                  handleOrderPatch(order.id, {
-                                    paymentStatus:
-                                      order.paymentStatus === "paid"
-                                        ? "unpaid"
-                                        : "paid",
-                                    status:
-                                      order.paymentStatus !== "paid" &&
-                                      order.status === "pending"
-                                        ? "paid"
-                                        : order.status,
-                                  })
-                                }
-                                className={`px-2 py-0.5 text-[10px] font-bold uppercase cursor-pointer ${
-                                  order.paymentStatus === "paid" ||
-                                  order.paymentStatus === "demo_paid"
-                                    ? "bg-[#4A730B] text-white"
-                                    : "bg-amber-100 text-amber-900"
-                                }`}
-                                title="Click to toggle Paid / Unpaid"
-                              >
-                                {order.paymentStatus.replace("_", " ")}
-                              </button>
-                            </div>
-                            <p className="text-sm font-medium text-[#111612] mt-1">
-                              {order.customerName} · {order.customerPhone}
-                            </p>
-                            <p className="text-xs text-[#5A655C]">
-                              {order.deliveryType === "pickup"
-                                ? "Showroom Pickup"
-                                : `${order.city}, ${order.region} — ${order.landmark}${
-                                    order.digitalAddress
-                                      ? ` (GPS: ${order.digitalAddress})`
-                                      : ""
+                          <div className="flex items-start gap-2.5 min-w-0">
+                            <input
+                              type="checkbox"
+                              checked={isSelected}
+                              onChange={() =>
+                                setSelectedOrderIds((prev) =>
+                                  prev.includes(order.id)
+                                    ? prev.filter((id) => id !== order.id)
+                                    : [...prev, order.id]
+                                )
+                              }
+                              aria-label={`Select order ${order.id}`}
+                              className="mt-1 w-4 h-4 accent-red-600 cursor-pointer shrink-0"
+                            />
+                            <div className="min-w-0">
+                              <div className="flex flex-wrap items-center gap-2">
+                                <button
+                                  type="button"
+                                  onClick={() => setSelectedOrder(order)}
+                                  className="font-bold text-base text-[#111612] hover:text-[#4A730B] underline decoration-dotted underline-offset-2 inline-flex items-center gap-1.5 cursor-pointer"
+                                >
+                                  {order.id}
+                                  {isBusy && (
+                                    <Loader2 className="w-3.5 h-3.5 animate-spin text-[#4A730B]" />
+                                  )}
+                                </button>
+                                <span
+                                  className={`px-2 py-0.5 text-[10px] font-bold uppercase ${
+                                    order.pricingTier === "wholesale"
+                                      ? "bg-[#B8E639] text-[#111612]"
+                                      : "bg-[#F7FAF2] text-[#111612] border border-[#E5ECE0]"
                                   }`}
-                            </p>
+                                >
+                                  {order.pricingTier}
+                                </span>
+                                <button
+                                  type="button"
+                                  disabled={isBusy}
+                                  onClick={() =>
+                                    handleOrderPatch(order.id, {
+                                      paymentStatus:
+                                        order.paymentStatus === "paid"
+                                          ? "unpaid"
+                                          : "paid",
+                                      status:
+                                        order.paymentStatus !== "paid" &&
+                                        order.status === "pending"
+                                          ? "paid"
+                                          : order.status,
+                                    })
+                                  }
+                                  className={`px-2 py-0.5 text-[10px] font-bold uppercase cursor-pointer ${
+                                    order.paymentStatus === "paid" ||
+                                    order.paymentStatus === "demo_paid"
+                                      ? "bg-[#4A730B] text-white"
+                                      : "bg-amber-100 text-amber-900"
+                                  }`}
+                                  title="Click to toggle Paid / Unpaid"
+                                >
+                                  {order.paymentStatus.replace("_", " ")}
+                                </button>
+                              </div>
+                              <p className="text-sm font-medium text-[#111612] mt-1">
+                                {order.customerName} · {order.customerPhone}
+                              </p>
+                              <p className="text-xs text-[#5A655C]">
+                                {order.deliveryType === "pickup"
+                                  ? "Showroom Pickup"
+                                  : `${order.city}, ${order.region} — ${order.landmark}${
+                                      order.digitalAddress
+                                        ? ` (GPS: ${order.digitalAddress})`
+                                        : ""
+                                    }`}
+                              </p>
+                            </div>
                           </div>
                           <div className="text-right shrink-0">
                             <p className="text-xl font-bold text-[#111612]">
@@ -1505,21 +1768,37 @@ export default function AdminDashboardPage() {
                           </div>
                         </div>
 
-                        <div className="bg-[#F7FAF2] border border-[#E5ECE0] p-3 text-xs space-y-1">
-                          {order.items.map((item) => (
-                            <div
-                              key={`${item.productId}-${item.size}`}
-                              className="flex justify-between"
-                            >
-                              <span>
-                                {item.name} · <strong>{item.size}</strong> ×{" "}
-                                {item.quantity}
-                              </span>
-                              <span className="font-semibold">
-                                {formatGHS(item.lineTotal)}
-                              </span>
-                            </div>
-                          ))}
+                        <div className="bg-[#F7FAF2] border border-[#E5ECE0] p-3 text-xs space-y-2">
+                          {order.items.map((item) => {
+                            const thumb = resolveOrderItemImage(item);
+                            return (
+                              <div
+                                key={`${item.productId}-${item.size}`}
+                                className="flex items-center justify-between gap-2.5"
+                              >
+                                <div className="flex items-center gap-2.5 min-w-0">
+                                  {thumb ? (
+                                    <img
+                                      src={thumb}
+                                      alt={item.name}
+                                      className="w-10 h-10 object-cover bg-white border border-[#E5ECE0] shrink-0"
+                                    />
+                                  ) : (
+                                    <div className="w-10 h-10 bg-white border border-[#E5ECE0] flex items-center justify-center shrink-0 text-[#9AA69C]">
+                                      <Package className="w-4 h-4" />
+                                    </div>
+                                  )}
+                                  <span className="truncate">
+                                    {item.name} · <strong>{item.size}</strong> ×{" "}
+                                    {item.quantity}
+                                  </span>
+                                </div>
+                                <span className="font-semibold shrink-0">
+                                  {formatGHS(item.lineTotal)}
+                                </span>
+                              </div>
+                            );
+                          })}
                         </div>
 
                         <div className="flex flex-wrap gap-1.5">
@@ -1556,6 +1835,14 @@ export default function AdminDashboardPage() {
                         />
 
                         <div className="flex flex-wrap items-center gap-2 pt-1">
+                          <button
+                            type="button"
+                            onClick={() => setSelectedOrder(order)}
+                            className="px-3 py-1.5 bg-[#111612] text-[#B8E639] text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer"
+                          >
+                            <Eye className="w-3.5 h-3.5" />
+                            View Details
+                          </button>
                           <a
                             href={`tel:${order.customerPhone}`}
                             className="px-3 py-1.5 bg-[#F7FAF2] border border-[#E5ECE0] text-xs font-semibold inline-flex items-center gap-1.5"
@@ -1575,9 +1862,10 @@ export default function AdminDashboardPage() {
                             )}
                             target="_blank"
                             rel="noopener noreferrer"
-                            className="px-3 py-1.5 bg-[#25D366] text-white text-xs font-semibold"
+                            className="px-3 py-1.5 bg-[#25D366] text-white text-xs font-semibold inline-flex items-center gap-1"
                           >
-                            WhatsApp Update
+                            <MessageCircle className="w-3.5 h-3.5" />
+                            WhatsApp
                           </a>
                           <button
                             type="button"
@@ -1597,23 +1885,8 @@ export default function AdminDashboardPage() {
                           <button
                             type="button"
                             disabled={isBusy}
-                            onClick={async () => {
-                              if (!window.confirm(`Delete order ${order.id}?`))
-                                return;
-                              setBusy(`order-${order.id}`, true);
-                              const ok = await adminPost({
-                                action: "delete_order",
-                                orderId: order.id,
-                              });
-                              setBusy(`order-${order.id}`, false);
-                              if (ok) {
-                                setOrders((prev) =>
-                                  prev.filter((o) => o.id !== order.id)
-                                );
-                                showToast(`Order ${order.id} deleted.`);
-                              }
-                            }}
-                            className="ml-auto px-2.5 py-1.5 text-xs text-red-600 hover:bg-red-50 inline-flex items-center gap-1 cursor-pointer"
+                            onClick={() => requestDeleteOrder(order)}
+                            className="ml-auto px-2.5 py-1.5 border border-red-200 bg-red-50/70 hover:bg-red-600 text-red-700 hover:text-white text-xs font-bold inline-flex items-center gap-1 cursor-pointer transition-colors"
                           >
                             <Trash2 className="w-3.5 h-3.5" /> Delete
                           </button>
@@ -1635,17 +1908,61 @@ export default function AdminDashboardPage() {
                     Customer Directory ({customers.length})
                   </h2>
                   <p className="text-xs text-[#5A655C]">
-                    Automatically built from all completed &amp; active orders.
+                    Automatically built from orders — tap any customer to view full order history, call, chat, or delete.
                   </p>
                 </div>
-                <div className="relative sm:w-64">
-                  <Search className="w-4 h-4 text-[#5A655C] absolute left-3 top-1/2 -translate-y-1/2" />
-                  <input
-                    value={customerSearch}
-                    onChange={(e) => setCustomerSearch(e.target.value)}
-                    placeholder="Search customer or city..."
-                    className="w-full pl-9 pr-3 py-2 bg-white border border-[#E5ECE0] text-xs focus:outline-none focus:border-[#4A730B]"
-                  />
+                <div className="flex flex-wrap items-center gap-2">
+                  {customers.length > 0 && (() => {
+                    const visibleKeys = customers.map((c) => c.key);
+                    const selectedVisibleCount = visibleKeys.filter((k) =>
+                      selectedCustomerKeys.includes(k)
+                    ).length;
+                    const allSelected =
+                      visibleKeys.length > 0 &&
+                      selectedVisibleCount === visibleKeys.length;
+                    return (
+                      <>
+                        <label className="inline-flex items-center gap-1.5 px-2.5 py-2 bg-white border border-[#E5ECE0] text-xs font-semibold text-[#111612] cursor-pointer select-none">
+                          <input
+                            type="checkbox"
+                            checked={allSelected}
+                            onChange={() => {
+                              if (allSelected) {
+                                setSelectedCustomerKeys((prev) =>
+                                  prev.filter((k) => !visibleKeys.includes(k))
+                                );
+                              } else {
+                                setSelectedCustomerKeys((prev) =>
+                                  Array.from(new Set([...prev, ...visibleKeys]))
+                                );
+                              }
+                            }}
+                            className="w-3.5 h-3.5 accent-red-600 cursor-pointer"
+                          />
+                          <span>{allSelected ? "Clear All" : "Select All"}</span>
+                        </label>
+                        {selectedVisibleCount > 0 && (
+                          <button
+                            type="button"
+                            onClick={requestBulkDeleteCustomers}
+                            className="px-3 py-2 bg-red-600 hover:bg-red-700 text-white text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                            Delete ({selectedVisibleCount})
+                          </button>
+                        )}
+                      </>
+                    );
+                  })()}
+                  <div className="relative flex-1 sm:w-64">
+                    <Search className="w-4 h-4 text-[#5A655C] absolute left-3 top-1/2 -translate-y-1/2" />
+                    <input
+                      value={customerSearch}
+                      onChange={(e) => setCustomerSearch(e.target.value)}
+                      placeholder="Search customer or city..."
+                      className="w-full pl-9 pr-3 py-2 bg-white border border-[#E5ECE0] text-xs focus:outline-none focus:border-[#4A730B]"
+                    />
+                  </div>
                 </div>
               </div>
 
@@ -1655,52 +1972,223 @@ export default function AdminDashboardPage() {
                   first order is placed.
                 </div>
               ) : (
-                <div className="bg-white border border-[#E5ECE0] overflow-x-auto">
-                  <table className="w-full text-left text-xs">
-                    <thead className="bg-[#F7FAF2] border-b border-[#E5ECE0] text-[10px] uppercase tracking-wider text-[#5A655C]">
-                      <tr>
-                        <th className="py-3 px-4">Customer</th>
-                        <th className="py-3 px-4">Location</th>
-                        <th className="py-3 px-4">Tier</th>
-                        <th className="py-3 px-4">Orders / Sets</th>
-                        <th className="py-3 px-4">Lifetime Value</th>
-                        <th className="py-3 px-4 text-right">Contact</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-[#EFF4EA]">
-                      {customers.map((c) => (
-                        <tr key={c.key} className="hover:bg-[#F7FAF2]/60">
-                          <td className="py-3.5 px-4">
-                            <p className="font-bold text-[#111612]">{c.name}</p>
-                            <p className="text-[11px] text-[#5A655C]">
-                              {c.phone}
-                            </p>
-                          </td>
-                          <td className="py-3.5 px-4 text-[#5A655C]">
-                            {c.city}
-                          </td>
-                          <td className="py-3.5 px-4">
-                            <span
-                              className={`px-2 py-0.5 text-[10px] font-bold uppercase ${
-                                c.isWholesale
-                                  ? "bg-[#B8E639] text-[#111612]"
-                                  : "bg-[#F7FAF2] border border-[#E5ECE0]"
+                <>
+                  {/* DESKTOP CUSTOMERS TABLE (>= md) */}
+                  <div className="hidden md:block bg-white border border-[#E5ECE0] overflow-x-auto">
+                    <table className="w-full text-left text-xs">
+                      <thead className="bg-[#F7FAF2] border-b border-[#E5ECE0] text-[10px] uppercase tracking-wider text-[#5A655C]">
+                        <tr>
+                          <th className="py-3 px-3 w-10">
+                            <input
+                              type="checkbox"
+                              checked={
+                                customers.length > 0 &&
+                                customers.every((c) =>
+                                  selectedCustomerKeys.includes(c.key)
+                                )
+                              }
+                              onChange={() => {
+                                const visibleKeys = customers.map((c) => c.key);
+                                const allSel = visibleKeys.every((k) =>
+                                  selectedCustomerKeys.includes(k)
+                                );
+                                setSelectedCustomerKeys(
+                                  allSel ? [] : visibleKeys
+                                );
+                              }}
+                              aria-label="Select all customers"
+                              className="w-3.5 h-3.5 accent-red-600 cursor-pointer"
+                            />
+                          </th>
+                          <th className="py-3 px-4">Customer</th>
+                          <th className="py-3 px-4">Location</th>
+                          <th className="py-3 px-4">Tier</th>
+                          <th className="py-3 px-4">Orders / Sets</th>
+                          <th className="py-3 px-4">Lifetime Value</th>
+                          <th className="py-3 px-4 text-right">Actions</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-[#EFF4EA]">
+                        {customers.map((c) => {
+                          const isSelected = selectedCustomerKeys.includes(c.key);
+                          return (
+                            <tr
+                              key={c.key}
+                              className={`hover:bg-[#F7FAF2]/60 ${
+                                isSelected ? "bg-red-50/40" : ""
                               }`}
                             >
-                              {c.isWholesale ? "Wholesale" : "Retail"}
-                            </span>
-                          </td>
-                          <td className="py-3.5 px-4">
-                            {c.ordersCount} order(s) · {c.setsBought} sets
-                          </td>
-                          <td className="py-3.5 px-4 font-bold text-[#111612]">
-                            {formatGHS(c.totalSpent)}
-                          </td>
-                          <td className="py-3.5 px-4 text-right space-x-2 whitespace-nowrap">
+                              <td className="py-3.5 px-3">
+                                <input
+                                  type="checkbox"
+                                  checked={isSelected}
+                                  onChange={() =>
+                                    setSelectedCustomerKeys((prev) =>
+                                      prev.includes(c.key)
+                                        ? prev.filter((k) => k !== c.key)
+                                        : [...prev, c.key]
+                                    )
+                                  }
+                                  aria-label={`Select ${c.name}`}
+                                  className="w-3.5 h-3.5 accent-red-600 cursor-pointer"
+                                />
+                              </td>
+                              <td className="py-3.5 px-4">
+                                <button
+                                  type="button"
+                                  onClick={() => setSelectedCustomer(c)}
+                                  className="font-bold text-[#111612] hover:text-[#4A730B] underline decoration-dotted underline-offset-2 cursor-pointer text-left"
+                                >
+                                  {c.name}
+                                </button>
+                                <p className="text-[11px] text-[#5A655C]">
+                                  {c.phone}
+                                </p>
+                              </td>
+                              <td className="py-3.5 px-4 text-[#5A655C]">
+                                {c.city}
+                              </td>
+                              <td className="py-3.5 px-4">
+                                <span
+                                  className={`px-2 py-0.5 text-[10px] font-bold uppercase ${
+                                    c.isWholesale
+                                      ? "bg-[#B8E639] text-[#111612]"
+                                      : "bg-[#F7FAF2] border border-[#E5ECE0]"
+                                  }`}
+                                >
+                                  {c.isWholesale ? "Wholesale" : "Retail"}
+                                </span>
+                              </td>
+                              <td className="py-3.5 px-4">
+                                {c.ordersCount} order(s) · {c.setsBought} sets
+                              </td>
+                              <td className="py-3.5 px-4 font-bold text-[#111612]">
+                                {formatGHS(c.totalSpent)}
+                              </td>
+                              <td className="py-3.5 px-4 text-right space-x-1.5 whitespace-nowrap">
+                                <button
+                                  type="button"
+                                  onClick={() => setSelectedCustomer(c)}
+                                  className="inline-flex items-center gap-1 px-2.5 py-1 bg-[#111612] text-[#B8E639] font-bold cursor-pointer"
+                                >
+                                  <Eye className="w-3 h-3" />
+                                  Details
+                                </button>
+                                <a
+                                  href={`tel:${c.phone}`}
+                                  className="inline-flex items-center gap-1 px-2.5 py-1 border border-[#E5ECE0] bg-white font-semibold"
+                                >
+                                  <Phone className="w-3 h-3 text-[#4A730B]" />
+                                  Call
+                                </a>
+                                <a
+                                  href={buildWhatsAppLink(
+                                    c.phone.startsWith("0")
+                                      ? `233${c.phone.slice(1)}`
+                                      : c.phone,
+                                    `Hello ${c.name}, new drops are live at ${
+                                      settings?.storeName || "Derby's Collection"
+                                    }!`
+                                  )}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  className="inline-flex items-center gap-1 px-2.5 py-1 bg-[#25D366] text-white font-semibold"
+                                >
+                                  <MessageCircle className="w-3 h-3" />
+                                  WhatsApp
+                                </a>
+                                <button
+                                  type="button"
+                                  onClick={() => requestDeleteCustomer(c)}
+                                  className="inline-flex items-center gap-1 px-2.5 py-1 border border-red-200 bg-red-50/70 hover:bg-red-600 text-red-700 hover:text-white font-bold cursor-pointer transition-colors"
+                                >
+                                  <Trash2 className="w-3 h-3" />
+                                  Delete
+                                </button>
+                              </td>
+                            </tr>
+                          );
+                        })}
+                      </tbody>
+                    </table>
+                  </div>
+
+                  {/* MOBILE CUSTOMERS CARDS (< md) */}
+                  <div className="md:hidden space-y-3">
+                    {customers.map((c) => {
+                      const isSelected = selectedCustomerKeys.includes(c.key);
+                      return (
+                        <div
+                          key={c.key}
+                          className={`bg-white border p-4 space-y-3 ${
+                            isSelected
+                              ? "border-red-400 bg-red-50/20"
+                              : "border-[#E5ECE0]"
+                          }`}
+                        >
+                          <div className="flex items-start justify-between gap-2">
+                            <div className="flex items-start gap-2.5 min-w-0">
+                              <input
+                                type="checkbox"
+                                checked={isSelected}
+                                onChange={() =>
+                                  setSelectedCustomerKeys((prev) =>
+                                    prev.includes(c.key)
+                                      ? prev.filter((k) => k !== c.key)
+                                      : [...prev, c.key]
+                                  )
+                                }
+                                aria-label={`Select ${c.name}`}
+                                className="mt-1 w-4 h-4 accent-red-600 cursor-pointer shrink-0"
+                              />
+                              <div className="min-w-0">
+                                <div className="flex flex-wrap items-center gap-1.5">
+                                  <button
+                                    type="button"
+                                    onClick={() => setSelectedCustomer(c)}
+                                    className="font-bold text-sm text-[#111612] underline decoration-dotted underline-offset-2 truncate cursor-pointer text-left"
+                                  >
+                                    {c.name}
+                                  </button>
+                                  <span
+                                    className={`px-2 py-0.5 text-[9.5px] font-bold uppercase ${
+                                      c.isWholesale
+                                        ? "bg-[#B8E639] text-[#111612]"
+                                        : "bg-[#F7FAF2] border border-[#E5ECE0]"
+                                    }`}
+                                  >
+                                    {c.isWholesale ? "Wholesale" : "Retail"}
+                                  </span>
+                                </div>
+                                <p className="text-xs text-[#5A655C] mt-0.5">
+                                  {c.phone} · {c.city}
+                                </p>
+                              </div>
+                            </div>
+                            <div className="text-right shrink-0">
+                              <p className="font-bold text-sm text-[#111612]">
+                                {formatGHS(c.totalSpent)}
+                              </p>
+                              <p className="text-[10.5px] text-[#5A655C]">
+                                {c.ordersCount} order(s)
+                              </p>
+                            </div>
+                          </div>
+
+                          <div className="flex flex-wrap items-center justify-end gap-1.5 pt-2 border-t border-[#EFF4EA]">
+                            <button
+                              type="button"
+                              onClick={() => setSelectedCustomer(c)}
+                              className="px-2.5 py-1.5 bg-[#111612] text-[#B8E639] text-[11px] font-bold inline-flex items-center gap-1 cursor-pointer"
+                            >
+                              <Eye className="w-3 h-3" />
+                              Details
+                            </button>
                             <a
                               href={`tel:${c.phone}`}
-                              className="inline-block px-2.5 py-1 border border-[#E5ECE0] bg-white font-semibold"
+                              className="px-2.5 py-1.5 border border-[#E5ECE0] bg-white text-[11px] font-semibold inline-flex items-center gap-1"
                             >
+                              <Phone className="w-3 h-3 text-[#4A730B]" />
                               Call
                             </a>
                             <a
@@ -1714,16 +2202,25 @@ export default function AdminDashboardPage() {
                               )}
                               target="_blank"
                               rel="noopener noreferrer"
-                              className="inline-block px-2.5 py-1 bg-[#25D366] text-white font-semibold"
+                              className="px-2.5 py-1.5 bg-[#25D366] text-white text-[11px] font-semibold inline-flex items-center gap-1"
                             >
-                              WhatsApp
+                              <MessageCircle className="w-3 h-3" />
+                              Chat
                             </a>
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
+                            <button
+                              type="button"
+                              onClick={() => requestDeleteCustomer(c)}
+                              className="px-2.5 py-1.5 bg-red-600 hover:bg-red-700 text-white text-[11px] font-bold inline-flex items-center gap-1 cursor-pointer"
+                            >
+                              <Trash2 className="w-3 h-3" />
+                              Delete
+                            </button>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </>
               )}
             </div>
           )}
@@ -1868,25 +2365,29 @@ export default function AdminDashboardPage() {
                               <button
                                 type="button"
                                 disabled={isBusy}
-                                onClick={async () => {
-                                  if (
-                                    !window.confirm(
-                                      `Delete ${product.shortName}?`
-                                    )
-                                  )
-                                    return;
-                                  setBusy(`prod-${product.id}`, true);
-                                  const ok = await adminPost({
-                                    action: "delete_product",
-                                    productId: product.id,
+                                onClick={() => {
+                                  setConfirmDialog({
+                                    eyebrow: "Remove Outfit",
+                                    title: `Delete ${product.shortName}?`,
+                                    highlight: `${product.name} · Retail ${formatGHS(product.retailPrice)}`,
+                                    description:
+                                      "This permanently removes this outfit from your live showroom and storefront.",
+                                    confirmLabel: "Delete Outfit",
+                                    onConfirm: async () => {
+                                      setBusy(`prod-${product.id}`, true);
+                                      const ok = await adminPost({
+                                        action: "delete_product",
+                                        productId: product.id,
+                                      });
+                                      setBusy(`prod-${product.id}`, false);
+                                      if (ok) {
+                                        setProducts((prev) =>
+                                          prev.filter((p) => p.id !== product.id)
+                                        );
+                                        showToast("Outfit deleted.");
+                                      }
+                                    },
                                   });
-                                  setBusy(`prod-${product.id}`, false);
-                                  if (ok) {
-                                    setProducts((prev) =>
-                                      prev.filter((p) => p.id !== product.id)
-                                    );
-                                    showToast("Outfit deleted.");
-                                  }
                                 }}
                                 className="p-1.5 text-[#5A655C] hover:text-red-600 cursor-pointer"
                                 title="Delete outfit"
@@ -2913,6 +3414,492 @@ export default function AdminDashboardPage() {
           </form>
         </div>
       )}
+
+      {/* ORDER DETAILS MODAL */}
+      <AnimatePresence>
+        {selectedOrder && (() => {
+          const order = selectedOrder;
+          const waPhone = order.customerPhone.startsWith("0")
+            ? `233${order.customerPhone.slice(1)}`
+            : order.customerPhone.replace(/[^\d]/g, "");
+          const displayEmail =
+            order.customerEmail &&
+            !order.customerEmail.toLowerCase().endsWith("@derbyscollection.gh")
+              ? order.customerEmail
+              : "";
+
+          return (
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              onClick={() => setSelectedOrder(null)}
+              className="fixed inset-0 z-[110] bg-[#0B0F0C]/75 backdrop-blur-sm flex items-end sm:items-center justify-center p-2.5 sm:p-5 overflow-y-auto"
+            >
+              <motion.div
+                initial={{ opacity: 0, y: 24, scale: 0.96 }}
+                animate={{ opacity: 1, y: 0, scale: 1 }}
+                exit={{ opacity: 0, y: 18, scale: 0.96 }}
+                transition={{ type: "spring", stiffness: 400, damping: 30 }}
+                onClick={(e) => e.stopPropagation()}
+                className="w-full max-w-2xl bg-white border border-[#E5ECE0] border-t-4 border-t-[#111612] shadow-2xl max-h-[92vh] overflow-y-auto"
+              >
+                <div className="p-4 sm:p-5 border-b border-[#E5ECE0] flex items-start justify-between gap-3 sticky top-0 bg-white z-10">
+                  <div>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <h3 className="font-display text-xl sm:text-2xl font-semibold text-[#111612]">
+                        {order.id}
+                      </h3>
+                      <span
+                        className={`px-2 py-0.5 text-[10px] font-bold uppercase ${
+                          order.pricingTier === "wholesale"
+                            ? "bg-[#B8E639] text-[#111612]"
+                            : "bg-[#F7FAF2] text-[#111612] border border-[#E5ECE0]"
+                        }`}
+                      >
+                        {order.pricingTier}
+                      </span>
+                      <span
+                        className={`px-2 py-0.5 text-[10px] font-bold uppercase ${
+                          order.paymentStatus === "paid" ||
+                          order.paymentStatus === "demo_paid"
+                            ? "bg-[#4A730B] text-white"
+                            : "bg-amber-100 text-amber-900"
+                        }`}
+                      >
+                        {order.paymentStatus.replace("_", " ")}
+                      </span>
+                    </div>
+                    <p className="text-xs text-[#5A655C] mt-1">
+                      Placed {new Date(order.createdAt).toLocaleString("en-GH")}
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setSelectedOrder(null)}
+                    className="p-2 text-[#5A655C] hover:text-[#111612] hover:bg-[#F7FAF2] cursor-pointer"
+                    aria-label="Close order details"
+                  >
+                    <X className="w-5 h-5" />
+                  </button>
+                </div>
+
+                <div className="p-4 sm:p-5 space-y-4">
+                  {/* Status Switcher */}
+                  <div className="space-y-1.5">
+                    <p className="text-[10px] font-bold uppercase tracking-wider text-[#5A655C]">
+                      Order Status
+                    </p>
+                    <div className="flex flex-wrap gap-1.5">
+                      {STATUS_LIST.map((st) => (
+                        <button
+                          key={st}
+                          type="button"
+                          onClick={() =>
+                            handleOrderPatch(order.id, { status: st })
+                          }
+                          className={`px-3 py-1.5 text-[10.5px] uppercase tracking-wider font-bold cursor-pointer ${
+                            order.status === st
+                              ? "bg-[#111612] text-[#B8E639]"
+                              : "bg-[#F7FAF2] text-[#5A655C] border border-[#E5ECE0]"
+                          }`}
+                        >
+                          {st}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  {/* Customer & Delivery Location */}
+                  <div className="bg-[#F7FAF2] border border-[#E5ECE0] border-l-4 border-l-[#4A730B] p-4 space-y-3">
+                    <div className="flex flex-wrap items-start justify-between gap-3">
+                      <div>
+                        <p className="text-[10px] font-bold uppercase tracking-wider text-[#4A730B]">
+                          Customer &amp; Delivery Location
+                        </p>
+                        <p className="text-base font-bold text-[#111612] mt-0.5">
+                          {order.customerName}
+                        </p>
+                        <p className="text-xs text-[#5A655C] mt-0.5">
+                          {order.customerPhone}
+                          {displayEmail
+                            ? ` · ${displayEmail}`
+                            : " · No email provided"}
+                        </p>
+                      </div>
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <a
+                          href={`tel:${order.customerPhone}`}
+                          className="px-3 py-1.5 bg-[#111612] text-[#B8E639] text-xs font-bold inline-flex items-center gap-1.5"
+                        >
+                          <Phone className="w-3.5 h-3.5" />
+                          Call Customer
+                        </a>
+                        <a
+                          href={buildWhatsAppLink(
+                            waPhone,
+                            buildCustomerStatusWhatsApp(
+                              order,
+                              settings?.storeName || "Derby's Collection"
+                            )
+                          )}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="px-3 py-1.5 bg-[#25D366] text-white text-xs font-bold inline-flex items-center gap-1.5"
+                        >
+                          <MessageCircle className="w-3.5 h-3.5" />
+                          WhatsApp
+                        </a>
+                      </div>
+                    </div>
+
+                    <div className="pt-2.5 border-t border-[#E5ECE0] space-y-1 text-xs">
+                      <p className="flex items-start gap-1.5 text-[#111612]">
+                        <MapPin className="w-4 h-4 text-[#4A730B] shrink-0 mt-0.5" />
+                        <span>
+                          <strong>Deliver To:</strong>{" "}
+                          {order.deliveryType === "pickup"
+                            ? `Showroom Pickup — ${settings?.pickupAddress || "Kumasi, Abuakwa"}`
+                            : `${order.city}, ${order.region} — ${order.landmark}${
+                                order.digitalAddress
+                                  ? ` (GPS: ${order.digitalAddress})`
+                                  : ""
+                              }`}
+                        </span>
+                      </p>
+                      {order.notes && (
+                        <p className="text-[#5A655C] pl-5">
+                          <strong>Notes:</strong> {order.notes}
+                        </p>
+                      )}
+                    </div>
+                  </div>
+
+                  {/* Ordered Items With Product Photos */}
+                  <div className="space-y-2">
+                    <p className="text-[10.5px] font-bold uppercase tracking-wider text-[#5A655C]">
+                      Ordered Sets ({order.totalSets})
+                    </p>
+                    <div className="border border-[#E5ECE0] divide-y divide-[#EFF4EA]">
+                      {order.items.map((item) => {
+                        const thumb = resolveOrderItemImage(item);
+                        return (
+                          <div
+                            key={`${item.productId}-${item.size}`}
+                            className="p-3 flex items-center justify-between gap-3 bg-white"
+                          >
+                            <div className="flex items-center gap-3 min-w-0">
+                              {thumb ? (
+                                <img
+                                  src={thumb}
+                                  alt={item.name}
+                                  className="w-14 h-14 object-cover bg-[#F7FAF2] border border-[#E5ECE0] shrink-0"
+                                />
+                              ) : (
+                                <div className="w-14 h-14 bg-[#F7FAF2] border border-[#E5ECE0] flex items-center justify-center shrink-0 text-[#9AA69C]">
+                                  <Package className="w-5 h-5" />
+                                </div>
+                              )}
+                              <div className="min-w-0">
+                                <p className="text-xs sm:text-sm font-bold text-[#111612]">
+                                  {item.quantity}× {item.name}
+                                </p>
+                                <p className="text-[11px] text-[#5A655C] mt-0.5">
+                                  Size <strong>{item.size}</strong> ·{" "}
+                                  {item.colorName}
+                                </p>
+                                <p className="text-[10.5px] text-[#5A655C]">
+                                  {formatGHS(item.unitPrice)} each
+                                </p>
+                              </div>
+                            </div>
+                            <p className="text-sm font-bold text-[#111612] shrink-0">
+                              {formatGHS(item.lineTotal)}
+                            </p>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+
+                  {/* Totals & Ref */}
+                  <div className="bg-[#F7FAF2] border border-[#E5ECE0] p-3.5 space-y-1.5 text-xs">
+                    <div className="flex items-center justify-between">
+                      <span className="text-[#5A655C]">Payment Method</span>
+                      <span className="font-bold uppercase text-[#111612]">
+                        {order.paymentMethod.replace("_", " ")}
+                      </span>
+                    </div>
+                    {order.paystackReference && (
+                      <div className="flex items-center justify-between">
+                        <span className="text-[#5A655C]">Paystack Ref</span>
+                        <span className="font-mono text-[11px] font-bold text-[#111612]">
+                          {order.paystackReference}
+                        </span>
+                      </div>
+                    )}
+                    {order.promoDiscount ? (
+                      <div className="flex items-center justify-between text-[#4A730B] font-semibold">
+                        <span>Promo ({order.promoCode})</span>
+                        <span>-{formatGHS(order.promoDiscount)}</span>
+                      </div>
+                    ) : null}
+                    <div className="flex items-center justify-between pt-2 border-t border-[#E5ECE0] text-sm font-bold text-[#111612]">
+                      <span>Order Total</span>
+                      <span>{formatGHS(order.total)}</span>
+                    </div>
+                  </div>
+
+                  <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        navigator.clipboard?.writeText(
+                          buildOrderWhatsAppMessage(
+                            order,
+                            settings?.storeName || "Derby's Collection"
+                          )
+                        );
+                        showToast(`Copied receipt for ${order.id}`);
+                      }}
+                      className="px-4 py-2 bg-[#111612] text-[#B8E639] text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer"
+                    >
+                      <Copy className="w-3.5 h-3.5" />
+                      Copy Receipt / Dispatch Slip
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => requestDeleteOrder(order)}
+                      className="px-4 py-2 bg-red-600 hover:bg-red-700 text-white text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                      Delete Order
+                    </button>
+                  </div>
+                </div>
+              </motion.div>
+            </motion.div>
+          );
+        })()}
+      </AnimatePresence>
+
+      {/* CUSTOMER DETAILS MODAL */}
+      <AnimatePresence>
+        {selectedCustomer && (() => {
+          const c = selectedCustomer;
+          const waPhone = c.phone.startsWith("0")
+            ? `233${c.phone.slice(1)}`
+            : c.phone.replace(/[^\d]/g, "");
+          const displayEmail =
+            c.email && !c.email.toLowerCase().endsWith("@derbyscollection.gh")
+              ? c.email
+              : "";
+
+          return (
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              onClick={() => setSelectedCustomer(null)}
+              className="fixed inset-0 z-[110] bg-[#0B0F0C]/75 backdrop-blur-sm flex items-end sm:items-center justify-center p-2.5 sm:p-5 overflow-y-auto"
+            >
+              <motion.div
+                initial={{ opacity: 0, y: 24, scale: 0.96 }}
+                animate={{ opacity: 1, y: 0, scale: 1 }}
+                exit={{ opacity: 0, y: 18, scale: 0.96 }}
+                transition={{ type: "spring", stiffness: 400, damping: 30 }}
+                onClick={(e) => e.stopPropagation()}
+                className="w-full max-w-2xl bg-white border border-[#E5ECE0] border-t-4 border-t-[#B8E639] shadow-2xl max-h-[92vh] overflow-y-auto"
+              >
+                <div className="p-4 sm:p-5 border-b border-[#E5ECE0] flex items-start justify-between gap-3 sticky top-0 bg-white z-10">
+                  <div>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <h3 className="font-display text-xl sm:text-2xl font-semibold text-[#111612]">
+                        {c.name}
+                      </h3>
+                      <span
+                        className={`px-2 py-0.5 text-[10px] font-bold uppercase ${
+                          c.isWholesale
+                            ? "bg-[#B8E639] text-[#111612]"
+                            : "bg-[#F7FAF2] border border-[#E5ECE0]"
+                        }`}
+                      >
+                        {c.isWholesale ? "Wholesale" : "Retail"}
+                      </span>
+                    </div>
+                    <p className="text-xs text-[#5A655C] mt-0.5">
+                      {c.phone}
+                      {displayEmail
+                        ? ` · ${displayEmail}`
+                        : " · No email provided"}
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setSelectedCustomer(null)}
+                    className="p-2 text-[#5A655C] hover:text-[#111612] hover:bg-[#F7FAF2] cursor-pointer"
+                    aria-label="Close customer details"
+                  >
+                    <X className="w-5 h-5" />
+                  </button>
+                </div>
+
+                <div className="p-4 sm:p-5 space-y-4">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <a
+                      href={`tel:${c.phone}`}
+                      className="flex-1 sm:flex-none px-4 py-2.5 bg-[#111612] text-[#B8E639] text-xs font-bold uppercase tracking-wider inline-flex items-center justify-center gap-1.5"
+                    >
+                      <Phone className="w-4 h-4" />
+                      Call Customer
+                    </a>
+                    <a
+                      href={buildWhatsAppLink(
+                        waPhone,
+                        `Hello ${c.name}, warm greetings from ${settings?.storeName || "Derby's Collection"}!`
+                      )}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="flex-1 sm:flex-none px-4 py-2.5 bg-[#25D366] text-white text-xs font-bold uppercase tracking-wider inline-flex items-center justify-center gap-1.5"
+                    >
+                      <MessageCircle className="w-4 h-4" />
+                      WhatsApp Chat
+                    </a>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setSelectedCustomer(null);
+                        requestDeleteCustomer(c);
+                      }}
+                      className="px-3.5 py-2.5 border border-red-200 bg-red-50 hover:bg-red-600 text-red-700 hover:text-white text-xs font-bold uppercase tracking-wider inline-flex items-center gap-1.5 cursor-pointer transition-colors"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                      Delete
+                    </button>
+                  </div>
+
+                  <div className="grid grid-cols-3 gap-2.5">
+                    <div className="bg-[#F7FAF2] border border-[#E5ECE0] p-3">
+                      <p className="text-[10px] font-bold uppercase text-[#5A655C]">
+                        Orders
+                      </p>
+                      <p className="text-lg font-bold text-[#111612] mt-0.5">
+                        {c.ordersCount}
+                      </p>
+                    </div>
+                    <div className="bg-[#F7FAF2] border border-[#E5ECE0] p-3">
+                      <p className="text-[10px] font-bold uppercase text-[#5A655C]">
+                        Sets Bought
+                      </p>
+                      <p className="text-lg font-bold text-[#111612] mt-0.5">
+                        {c.setsBought}
+                      </p>
+                    </div>
+                    <div className="bg-[#F7FAF2] border border-[#E5ECE0] p-3">
+                      <p className="text-[10px] font-bold uppercase text-[#5A655C]">
+                        Total Spent
+                      </p>
+                      <p className="text-lg font-bold text-[#111612] mt-0.5">
+                        {formatGHS(c.totalSpent)}
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="bg-[#F7FAF2] border border-[#E5ECE0] p-3.5 text-xs flex items-start gap-1.5 text-[#111612]">
+                    <MapPin className="w-4 h-4 text-[#4A730B] shrink-0 mt-0.5" />
+                    <span>
+                      <strong>Location:</strong> {c.city}
+                      {c.landmark ? ` — ${c.landmark}` : ""}
+                    </span>
+                  </div>
+
+                  <div className="space-y-2">
+                    <p className="text-[10.5px] font-bold uppercase tracking-wider text-[#5A655C]">
+                      Order History ({c.orderHistory.length})
+                    </p>
+                    <div className="space-y-2.5">
+                      {c.orderHistory.map((ord) => (
+                        <div
+                          key={ord.id}
+                          className="border border-[#E5ECE0] bg-white p-3 space-y-2"
+                        >
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <div className="flex flex-wrap items-center gap-2">
+                              <span className="text-xs font-bold text-[#111612]">
+                                {ord.id}
+                              </span>
+                              <span className="px-2 py-0.5 bg-[#F7FAF2] border border-[#E5ECE0] text-[10px] font-bold uppercase">
+                                {ord.status}
+                              </span>
+                              <span className="text-[11px] text-[#5A655C]">
+                                {new Date(ord.createdAt).toLocaleDateString()}
+                              </span>
+                            </div>
+                            <div className="flex items-center gap-2">
+                              <span className="text-xs font-bold text-[#111612]">
+                                {formatGHS(ord.total)}
+                              </span>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setSelectedCustomer(null);
+                                  setSelectedOrder(ord);
+                                }}
+                                className="px-2.5 py-1 bg-[#111612] text-[#B8E639] text-[10px] font-bold uppercase cursor-pointer"
+                              >
+                                View Order
+                              </button>
+                            </div>
+                          </div>
+                          <div className="flex flex-wrap gap-2">
+                            {ord.items.map((it) => {
+                              const thumb = resolveOrderItemImage(it);
+                              return (
+                                <div
+                                  key={`${it.productId}-${it.size}`}
+                                  className="inline-flex items-center gap-2 bg-[#F7FAF2] border border-[#E5ECE0] pr-2.5 text-[11px]"
+                                >
+                                  {thumb ? (
+                                    <img
+                                      src={thumb}
+                                      alt={it.name}
+                                      className="w-8 h-8 object-cover bg-white shrink-0"
+                                    />
+                                  ) : (
+                                    <div className="w-8 h-8 bg-white flex items-center justify-center text-[#9AA69C]">
+                                      <Package className="w-3.5 h-3.5" />
+                                    </div>
+                                  )}
+                                  <span className="font-semibold text-[#111612]">
+                                    {it.quantity}× {it.name} ({it.size})
+                                  </span>
+                                </div>
+                              );
+                            })}
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+              </motion.div>
+            </motion.div>
+          );
+        })()}
+      </AnimatePresence>
+
+      {/* CUSTOM ANIMATED DELETE CONFIRMATION MODAL */}
+      <DeleteConfirmModal
+        open={Boolean(confirmDialog)}
+        busy={confirmBusy}
+        eyebrow={confirmDialog?.eyebrow}
+        title={confirmDialog?.title}
+        highlight={confirmDialog?.highlight}
+        description={confirmDialog?.description}
+        confirmLabel={confirmDialog?.confirmLabel}
+        onConfirm={runConfirmAction}
+        onClose={() => !confirmBusy && setConfirmDialog(null)}
+      />
 
       {/* MOBILE BOTTOM NAVIGATION BAR (< lg) */}
       <nav className="lg:hidden fixed bottom-0 inset-x-0 z-40 bg-white/95 backdrop-blur-md border-t border-[#E5ECE0] px-1.5 py-2">

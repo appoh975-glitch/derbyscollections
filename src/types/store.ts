@@ -66,6 +66,7 @@ export interface OrderItem {
   quantity: number;
   unitPrice: number;
   lineTotal: number;
+  image?: string;
 }
 
 export interface PromoCode {

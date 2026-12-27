@@ -67,6 +67,7 @@ export async function POST(req: NextRequest) {
         quantity: qty,
         unitPrice,
         lineTotal,
+        image: product.modelImage || product.rackImage,
       });
     }
 
